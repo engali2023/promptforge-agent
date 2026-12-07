@@ -89,7 +89,7 @@ class ModelRouter:
                     name=name,
                     api_key=key,
                     base_url=PROVIDER_BASE_URLS[name],
-                    model="",
+                    model=FREE_MODEL_ROUTE if name == "openrouter" else "",
                 )
             )
         return providers
