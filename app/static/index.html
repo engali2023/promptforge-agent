@@ -31,12 +31,18 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summar
 <details open class="provider-settings">
 <summary>⚙ Provider Settings · Local browser keys</summary>
 <p class="muted">Your keys are saved only in this browser on this device. They are sent over HTTPS with requests and are not saved by PromptForge's server.</p>
-<div class="pill">AUTOMATIC FREE MODEL</div>
-<label for="orKey">OpenRouter API Key</label><input id="orKey" type="password" autocomplete="off" placeholder="sk-or-…">
-<label for="orModel">Model routing</label><input id="orModel" value="openrouter/free" disabled aria-describedby="freeModelNote">
-<p class="muted" id="freeModelNote">Automatic selection: OpenRouter chooses an available free model for each request. Paid model IDs are never sent.</p>
-<div class="actions"><button class="secondary" type="button" id="saveProviders">Save on this device</button><button class="secondary" type="button" id="testProviders">Test free-model connection</button><button class="secondary" type="button" id="clearProviders">Clear local key</button></div>
+<div class="pill">FREE MODELS · AUTO SELECT</div>
+<div class="provider-grid">
+ <div class="provider-card"><strong>OpenRouter</strong><label for="orKey">OpenRouter API Key</label><input id="orKey" type="password" autocomplete="off" placeholder="sk-or-…"><small>Automatic free model router</small></div>
+ <div class="provider-card"><strong>Groq</strong><label for="groqKey">Groq API Key</label><input id="groqKey" type="password" autocomplete="off" placeholder="gsk_…"><small>Approved free-plan models only</small></div>
+ <div class="provider-card"><strong>NVIDIA NIM</strong><label for="nvKey">NVIDIA API Key</label><input id="nvKey" type="password" autocomplete="off" placeholder="nvapi-…"><small>Free hosted endpoint only</small></div>
+ <div class="provider-card"><strong>Cohere</strong><label for="cohereKey">Cohere API Key</label><input id="cohereKey" type="password" autocomplete="off" placeholder="…"><small>Trial/free-tier model only</small></div>
+</div>
+<label for="providerOrder">Fallback priority</label><select id="providerOrder"><option value="openrouter,groq,nvidia,cohere">OpenRouter → Groq → NVIDIA → Cohere</option><option value="groq,openrouter,nvidia,cohere">Groq → OpenRouter → NVIDIA → Cohere</option><option value="nvidia,groq,openrouter,cohere">NVIDIA → Groq → OpenRouter → Cohere</option><option value="cohere,openrouter,groq,nvidia">Cohere → OpenRouter → Groq → NVIDIA</option></select>
+<p class="muted" id="freeModelNote">Automatic free-tier selection only. Paid model IDs are never used. Free-tier quotas and availability are controlled by each provider.</p>
+<div class="actions"><button class="secondary" type="button" id="saveProviders">Save on this device</button><button class="secondary" type="button" id="testProviders">Test all configured providers</button><button class="secondary" type="button" id="clearProviders">Clear local keys</button></div>
 <div class="status" id="providerStatus" role="status"></div>
+<style>.provider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.provider-card{background:#12141b;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.provider-card strong{color:var(--accent2)}.provider-card small{display:block;color:var(--muted);margin-top:5px}@media(max-width:520px){.provider-grid{grid-template-columns:1fr}}</style>
 </details>
 \n<form id="form">
 <label for="idea">Your idea</label><textarea id="idea" required minlength="5" placeholder="Example: A cinematic luxury fragrance campaign with a dark amber atmosphere..."></textarea>
@@ -102,22 +108,31 @@ $('fullscreen').onclick=async()=>{try{if(!document.fullscreenElement)await docum
 document.addEventListener('fullscreenchange',()=>{const lang=$('uiLanguage').value;const t=translations[lang]||translations.en;$('fullscreen').textContent=document.fullscreenElement?t.exitFullscreen:t.fullscreen});
 try{const prefs=JSON.parse(localStorage.getItem(UI_PREFS_KEY)||'{}');if(prefs.textScale)applyScale(prefs.textScale);$('uiLanguage').value=prefs.language||'en';setLanguage($('uiLanguage').value)}catch{setLanguage('en')}
 
-const PROVIDER_STORAGE_KEY='promptforge.provider-settings.v1';
-const providerFields=['orKey'];
-function readProviderSettings(){return {
- openrouter_api_key:$('orKey').value.trim(),openrouter_model:'openrouter/free',
- groq_api_key:'',groq_model:'',nvidia_api_key:'',nvidia_model:'',
- provider_order:['openrouter']
-}}
-function saveProviderSettings(){localStorage.setItem(PROVIDER_STORAGE_KEY,JSON.stringify({orKey:$('orKey').value}));$('providerStatus').textContent='OpenRouter key saved locally in this browser only.'}
-function loadProviderSettings(){try{const data=JSON.parse(localStorage.getItem(PROVIDER_STORAGE_KEY)||'{}');if(typeof data.orKey==='string')$('orKey').value=data.orKey}catch{$('providerStatus').textContent='Could not read local provider settings.'}}
-function configuredProviders(){const c=readProviderSettings();return c.openrouter_api_key?[{id:'openrouter',api_key:c.openrouter_api_key,model:'openrouter/free'}]:[]}
+const PROVIDER_STORAGE_KEY='promptforge.provider-settings.v2';
+const PROVIDER_FIELDS=['orKey','groqKey','nvKey','cohereKey'];
+function readProviderSettings(){
+ const value=id=>$(id).value.trim();
+ return {openrouter_api_key:value('orKey'),openrouter_model:'openrouter/free',groq_api_key:value('groqKey'),groq_model:'',nvidia_api_key:value('nvKey'),nvidia_model:'',cohere_api_key:value('cohereKey'),cohere_model:'',provider_order:$('providerOrder').value.split(',')};
+}
+function saveProviderSettings(){
+ const saved={};for(const id of PROVIDER_FIELDS)saved[id]=$(id).value.trim();saved.providerOrder=$('providerOrder').value;
+ localStorage.setItem(PROVIDER_STORAGE_KEY,JSON.stringify(saved));$('providerStatus').textContent=translations[$('uiLanguage').value].saved;
+}
+function loadProviderSettings(){
+ try{const data=JSON.parse(localStorage.getItem(PROVIDER_STORAGE_KEY)||'{}');for(const id of PROVIDER_FIELDS)if(typeof data[id]==='string')$(id).value=data[id];if(typeof data.providerOrder==='string')$('providerOrder').value=data.providerOrder}catch{$('providerStatus').textContent='Unable to load local provider settings.'}
+}
+function configuredProviders(){
+ const c=readProviderSettings();return [{id:'openrouter',api_key:c.openrouter_api_key},{id:'groq',api_key:c.groq_api_key},{id:'nvidia',api_key:c.nvidia_api_key},{id:'cohere',api_key:c.cohere_api_key}].filter(p=>p.api_key);
+}
 function requestCredentials(){return readProviderSettings()}
 loadProviderSettings();
 $('saveProviders').onclick=saveProviderSettings;
-$('clearProviders').onclick=()=>{localStorage.removeItem(PROVIDER_STORAGE_KEY);$('orKey').value='';$('providerStatus').textContent='Local OpenRouter key cleared.'};
-$('testProviders').onclick=async()=>{saveProviderSettings();const list=configuredProviders();if(!list.length){$('providerStatus').textContent=translations[$('uiLanguage').value].missingKey;return}const btn=$('testProviders');btn.disabled=true;const outcomes=[];try{for(const p of list){$('providerStatus').textContent='Testing '+p.id+'…';try{const r=await fetch('/api/v1/providers/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:p.id,api_key:p.api_key,model:p.model})});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||JSON.stringify(d.detail||d));outcomes.push(p.id+': connected')}catch(e){outcomes.push(p.id+': failed ('+e.message+')')}}$('providerStatus').textContent=outcomes.join(' · ');if(outcomes.length&&outcomes[0].includes('connected'))$('providerStatus').textContent=translations[$('uiLanguage').value].connected}finally{btn.disabled=false}};
-
+$('clearProviders').onclick=()=>{localStorage.removeItem(PROVIDER_STORAGE_KEY);for(const id of PROVIDER_FIELDS)$(id).value='';$('providerOrder').value='openrouter,groq,nvidia,cohere';$('providerStatus').textContent=translations[$('uiLanguage').value].cleared};
+$('testProviders').onclick=async()=>{
+ saveProviderSettings();const list=configuredProviders();if(!list.length){$('providerStatus').textContent=translations[$('uiLanguage').value].missingKey;return}
+ const btn=$('testProviders');btn.disabled=true;const outcomes=[];
+ try{for(const p of list){$('providerStatus').textContent=translations[$('uiLanguage').value].testing+' '+p.id+'…';try{const r=await fetch('/api/v1/providers/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:p.id,api_key:p.api_key})});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||JSON.stringify(d.detail||d));outcomes.push(p.id+': '+translations[$('uiLanguage').value].connected+' ('+d.model+')')}catch(e){outcomes.push(p.id+': '+translations[$('uiLanguage').value].failed+e.message)}}$('providerStatus').textContent=outcomes.join(' · ')}finally{btn.disabled=false}
+};
 $('form').addEventListener('submit',async e=>{
  e.preventDefault();const btn=$('submit');btn.disabled=true;btn.textContent='Working through the creative team…';$('status').textContent='The agents are planning, composing, critiquing, and refining.';
  $('output').textContent='Generating your text prompt…';$('score').textContent='—';$('meta').textContent='';
