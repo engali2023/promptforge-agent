@@ -5,13 +5,11 @@ from openai import AsyncOpenAI
 
 from app.config import Settings
 
-
 @dataclass
 class ProviderResult:
     content: str
     provider: str
     model: str
-
 
 @dataclass
 class ProviderConfig:
@@ -20,64 +18,50 @@ class ProviderConfig:
     base_url: str
     model: str
 
-
 class AllProvidersFailed(RuntimeError):
     def __init__(self, failures: list[str]):
         self.failures = failures
         super().__init__("All configured LLM providers failed: " + "; ".join(failures))
 
-
 class ModelRouter:
-    """Try configured OpenAI-compatible providers in priority order."""
-
+    """Sequential fallback across configured OpenAI-compatible chat endpoints."""
     def __init__(self, settings: Settings):
         self.settings = settings
         self.providers = self._build_providers()
 
     def _build_providers(self) -> list[ProviderConfig]:
         available = {
-            "openrouter": ProviderConfig(
-                "openrouter", self.settings.openrouter_api_key,
-                self.settings.openrouter_base_url, self.settings.openrouter_model
-            ),
-            "groq": ProviderConfig(
-                "groq", self.settings.groq_api_key,
-                self.settings.groq_base_url, self.settings.groq_model
-            ),
-            "nvidia": ProviderConfig(
-                "nvidia", self.settings.nvidia_api_key,
-                self.settings.nvidia_base_url, self.settings.nvidia_model
-            ),
+            "openrouter": ProviderConfig("openrouter", self.settings.openrouter_api_key,
+                self.settings.openrouter_base_url, self.settings.openrouter_model),
+            "groq": ProviderConfig("groq", self.settings.groq_api_key,
+                self.settings.groq_base_url, self.settings.groq_model),
+            "nvidia": ProviderConfig("nvidia", self.settings.nvidia_api_key,
+                self.settings.nvidia_base_url, self.settings.nvidia_model),
         }
-        return [
-            available[name]
-            for name in self.settings.ordered_providers()
-            if name in available
-            and available[name].api_key
-            and available[name].model
-        ]
+        seen = set()
+        ordered = []
+        for name in self.settings.ordered_providers():
+            item = available.get(name)
+            if item and item.api_key and item.model and name not in seen:
+                ordered.append(item)
+                seen.add(name)
+        return ordered
 
-    async def complete(
-        self,
-        messages: list[dict[str, str]],
-        *,
-        temperature: float = 0.4,
-        max_tokens: int = 5000,
-    ) -> ProviderResult:
+    async def complete(self, messages: list[dict[str, str]], *,
+                       temperature: float = 0.4, max_tokens: int = 5000) -> ProviderResult:
         failures: list[str] = []
         attempts = 0
-
         for provider in self.providers:
-            if attempts >= self.settings.max_provider_attempts:
+            if attempts >= max(1, self.settings.max_provider_attempts):
                 break
             attempts += 1
+            client = AsyncOpenAI(
+                api_key=provider.api_key,
+                base_url=provider.base_url,
+                timeout=self.settings.request_timeout_seconds,
+                max_retries=0,
+            )
             try:
-                client = AsyncOpenAI(
-                    api_key=provider.api_key,
-                    base_url=provider.base_url,
-                    timeout=self.settings.request_timeout_seconds,
-                    max_retries=0,
-                )
                 response: Any = await client.chat.completions.create(
                     model=provider.model,
                     messages=messages,
@@ -86,15 +70,13 @@ class ModelRouter:
                 )
                 content = response.choices[0].message.content
                 if not content or not content.strip():
-                    raise ValueError("Provider returned an empty response")
-                return ProviderResult(
-                    content=content.strip(),
-                    provider=provider.name,
-                    model=provider.model,
-                )
+                    raise ValueError("empty response")
+                return ProviderResult(content.strip(), provider.name, provider.model)
             except Exception as exc:
-                failures.append(f"{provider.name}: {type(exc).__name__}: {exc}")
-
+                # Keep diagnostics useful without returning request headers or secrets.
+                failures.append(f"{provider.name}: {type(exc).__name__}")
+            finally:
+                await client.close()
         if not self.providers:
-            failures.append("No provider is configured. Add API keys and model IDs to .env.")
+            failures.append("No provider configured: add an API key and model ID to .env.")
         raise AllProvidersFailed(failures)
