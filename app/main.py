@@ -22,7 +22,7 @@ from app.services.quality import evaluate_prompt
 app = FastAPI(
     title="PromptForge Agent",
     description="Autonomous creative prompt engineering. Text outputs only; no media generation.",
-    version="0.4.0",
+    version="0.5.0",
 )
 STATIC_DIR = Path(__file__).parent / "static"
 if STATIC_DIR.exists():
@@ -36,7 +36,7 @@ async def root():
 
 @app.get("/health")
 async def health() -> dict:
-    return {"status": "ok", "service": "promptforge-agent", "mode": "prompt-engineering-only"}
+    return {"status": "ok", "service": "promptforge-agent", "mode": "free-only-prompt-engineering"}
 
 
 @app.get("/api/v1/knowledge/composition-frames")
@@ -63,13 +63,15 @@ async def platforms() -> dict:
 async def supported_providers() -> dict:
     return {
         "storage": "browser-local",
-        "providers": [
-            {"id": "openrouter", "name": "OpenRouter", "default_model": "openrouter/free", "mode": "automatic-free-only"},
-        ],
         "mode": "free-only",
         "selection": "automatic",
-        "model_route": "openrouter/free",
-        "note": "Only OpenRouter automatic free routing is enabled. Paid model IDs and unverified provider catalogs are not used.",
+        "providers": [
+            {"id": "openrouter", "name": "OpenRouter", "model_policy": "openrouter/free dynamic router"},
+            {"id": "groq", "name": "Groq", "model_policy": "live catalog intersected with free-plan allowlist"},
+            {"id": "nvidia", "name": "NVIDIA NIM", "model_policy": "approved hosted free endpoint allowlist"},
+            {"id": "cohere", "name": "Cohere", "model_policy": "Command A+ free endpoint until rate limits"},
+        ],
+        "note": "Provider order is configurable. The router uses only fixed free-tier model routes and never accepts arbitrary paid model IDs.",
     }
 
 
@@ -78,7 +80,6 @@ async def test_provider(request: ProviderTestRequest) -> dict:
     credentials = ProviderCredentials(
         **{
             f"{request.provider}_api_key": request.api_key,
-            f"{request.provider}_model": request.model,
             "provider_order": [request.provider],
         }
     )
@@ -92,9 +93,9 @@ async def test_provider(request: ProviderTestRequest) -> dict:
     except AllProvidersFailed as exc:
         raise HTTPException(
             status_code=502,
-            detail={"message": "Provider connection failed.", "failures": exc.failures},
+            detail={"message": "Free-tier provider connection failed.", "failures": exc.failures},
         ) from exc
-    return {"ok": True, "provider": result.provider, "model": result.model}
+    return {"ok": True, "provider": result.provider, "model": result.model, "mode": "free-only"}
 
 
 @app.post("/api/v1/prompts/generate")
@@ -109,7 +110,7 @@ async def generate_prompt(request: PromptRequest) -> dict:
     except AllProvidersFailed as exc:
         raise HTTPException(
             status_code=503,
-            detail={"message": "All browser-configured LLM providers failed.", "failures": exc.failures},
+            detail={"message": "All configured free-tier LLM providers failed.", "failures": exc.failures},
         ) from exc
     return {
         "final_prompt": result.final_prompt,
@@ -150,7 +151,7 @@ EXISTING PROMPT:
     except AllProvidersFailed as exc:
         raise HTTPException(
             status_code=503,
-            detail={"message": "All browser-configured LLM providers failed.", "failures": exc.failures},
+            detail={"message": "All configured free-tier LLM providers failed.", "failures": exc.failures},
         ) from exc
     return {
         "analysis_and_improved_prompt": result.content,
@@ -180,9 +181,8 @@ async def export_prompt_json(payload: dict) -> str:
 async def model_status() -> dict:
     return {
         "configured_providers": [],
-        "provider_order": ["openrouter"],
+        "provider_order": ["openrouter", "groq", "nvidia", "cohere"],
         "mode": "free-only",
         "selection": "automatic",
-        "model_route": "openrouter/free",
-        "note": "The actual free model is selected dynamically by OpenRouter for each request.",
+        "note": "Models are selected dynamically from approved free routes during each request.",
     }
