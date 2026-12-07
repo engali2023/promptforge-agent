@@ -12,13 +12,18 @@ An autonomous multi-agent creative prompt-engineering system that creates produc
 - 110-card Composition Frames Atlas.
 - Platform guidance for Midjourney, FLUX, Stable Diffusion, Google Flow/Veo, Sora, Runway, Adobe Firefly, and generic prompts.
 - Reverse-engineering and refinement of existing prompts.
-- Browser-local API key manager for OpenRouter, Groq, and NVIDIA NIM.
-- Connection tests, model IDs, configurable sequential fallback.
-- Markdown and JSON exports.
+- **Strict free-only AI routing:** OpenRouter `openrouter/free` automatically selects a free model for every LLM call.
+- Browser-local OpenRouter API key storage; no user accounts and no server-side key vault.
+- Provider connection test and Markdown/JSON exports.
 - Vercel deployment configuration.
 
-## Browser-local API keys (no accounts)
-Open Provider Settings in the web app, enter provider API keys and model IDs, save on this device, then test the configured providers. Keys are stored in this browser profile's localStorage and sent to the backend only with the request. The backend does not persist or return these browser-supplied keys. Provider base URLs are fixed server-side; arbitrary URLs are not accepted.
+## Automatic free-only model selection
+PromptForge always sends `openrouter/free` to OpenRouter. The model is selected dynamically by OpenRouter for each request from its free-model pool. Users do not need to choose or maintain model IDs. The server ignores any submitted model ID and does not fall back to paid model IDs.
+
+Groq and NVIDIA keys/model IDs are not used in this strict free-only release because the free status of arbitrary model IDs cannot be safely assumed. This avoids accidental paid inference. A valid OpenRouter API key is required. OpenRouter may impose rate limits or have no compatible free model available for a particular request; in that case PromptForge reports the failure rather than switching to a paid model. Free model availability and quotas can change.
+
+## Browser-local API key (no accounts)
+Open Provider Settings in the web app, enter your OpenRouter API key, and save on this device. The key is stored in this browser profile's localStorage and sent to the backend only with requests. The backend does not persist or return the key.
 
 **Security:** localStorage is not an encrypted vault. Same-origin JavaScript, XSS, malicious extensions, or anyone with access to this browser profile may be able to read keys. Use HTTPS, do not use shared devices, and clear local settings when finished. Never share screenshots containing keys. This application does not currently provide per-user quotas or abuse protection.
 
@@ -48,17 +53,17 @@ The repository contains vercel.json, .python-version (3.12), and a FastAPI entry
 3. Keep the project root at the repository root.
 4. Do not set a custom build command or output directory.
 5. Deploy, then verify /health and open the root URL.
-6. Add provider API keys from Provider Settings in the browser. No provider API key is required as a Vercel environment variable for BYOK operation.
+6. Enter your OpenRouter key in Provider Settings. No provider API key is required as a Vercel environment variable for browser BYOK operation.
 
-The Vercel function requests up to 300 seconds. Actual maximum duration depends on your Vercel plan and current compute settings. The pipeline makes multiple sequential model calls and may time out when providers are slow or rate-limited.
+The Vercel function requests up to 300 seconds. Actual maximum duration depends on your Vercel plan and current compute settings. The pipeline makes multiple sequential model calls and may time out when free providers are slow or rate-limited.
 
 ## API
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | / | Browser interface |
 | GET | /health | Health check |
-| GET | /api/v1/providers | Provider information |
-| POST | /api/v1/providers/test | Test one provider key |
+| GET | /api/v1/providers | Free-only routing policy |
+| POST | /api/v1/providers/test | Test OpenRouter free-model route |
 | GET | /api/v1/knowledge/composition-frames | List composition atlas |
 | GET | /api/v1/knowledge/platforms | Platform profiles |
 | POST | /api/v1/prompts/generate | Generate final prompt |
@@ -72,7 +77,7 @@ The Vercel function requests up to 300 seconds. Actual maximum duration depends 
     ruff check .
 
 ## Notes
-- Free models, quotas, model identifiers, and provider terms change; verify current availability with each provider.
+- Free model availability, rate limits, and provider terms change.
 - The quality score is a completeness heuristic, not an objective aesthetic guarantee.
 - No image upload or visual inspection is implemented; reference observations are text-only.
 - Treat model output as untrusted and never execute it as code.
