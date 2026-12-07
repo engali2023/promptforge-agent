@@ -1,6 +1,7 @@
 """Conservative platform prompt guidance; avoid unsupported model-specific claims."""
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True)
 class PlatformGuide:
     key: str
