@@ -2,23 +2,84 @@
 
 **From Ideas to Production-Ready Prompts.**
 
-PromptForge Agent is an autonomous creative prompt-engineering system. It transforms a short creative brief into structured, platform-aware, production-ready prompts for image, video, photography, advertising, and design workflows.
+PromptForge Agent is a creative prompt-engineering system that transforms a short brief into structured, platform-aware prompts for image, video, photography, advertising, and design workflows.
 
-> **Scope boundary:** The system writes, evaluates, refines, organizes, and exports prompts only. It does not generate images, videos, audio, or other media.
+> **Scope boundary:** PromptForge writes, evaluates, refines, organizes, and exports prompts only. It does not generate images, videos, audio, or other media.
 
-## Product goals
+## Current implementation status
 
-- Turn vague ideas into precise creative briefs.
-- Build a coherent visual direction and visual bible.
-- Select composition, camera, lens, lighting, color, and style guidance appropriate to the task.
-- Produce complete prompts tailored to a selected target platform.
-- Critique and refine prompts against explicit quality criteria.
-- Keep character, product, location, and style continuity across multi-shot projects.
-- Route requests across configurable LLM providers, preferring available free models.
-- Fall back safely when a provider or model is unavailable.
-- Export final prompts and project documents in copy-friendly formats.
+The repository currently contains an initial runnable Python API foundation:
 
-## Core workflow
+- FastAPI application and health endpoint
+- Typed request and response schemas
+- Configurable OpenAI-compatible provider router
+- Sequential provider fallback
+- First-pass deterministic prompt quality heuristic
+- Initial automated tests and GitHub Actions workflow
+
+The full multi-agent production workflow, iterative critique/refinement loop, composition knowledge atlas, project memory, frontend, and export features are planned milestones, not yet implemented. The heuristic score is an early diagnostic and is not a guarantee of output quality.
+
+## Run locally
+
+Requirements: Python 3.12+
+
+```bash
+git clone https://github.com/engali2023/promptforge-agent.git
+cd promptforge-agent
+
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# macOS/Linux:
+source .venv/bin/activate
+
+pip install -e ".[dev]"
+```
+
+Create a local `.env` from `.env.example`, then add at least one provider API key and the exact model ID available to your account. Do not commit `.env`.
+
+Start the API:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Open the interactive API documentation at http://127.0.0.1:8000/docs.
+
+Health check:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+Generate a prompt:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/prompts/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "idea": "A premium cinematic perfume advertisement",
+    "domain": "advertising",
+    "target_platform": "platform-agnostic",
+    "language": "English",
+    "constraints": ["Preserve the exact bottle design", "No added text"]
+  }'
+```
+
+Run tests and lint:
+
+```bash
+pytest -q
+ruff check .
+```
+
+## Provider configuration
+
+The initial gateway supports OpenAI-compatible chat-completions endpoints for OpenRouter, Groq, and NVIDIA NIM. Set the provider key, base URL, and model ID in `.env`. Provider free-tier availability, quotas, model identifiers, and terms can change. A configured provider is not assumed to be free or available.
+
+The gateway tries configured providers in `PROVIDER_ORDER`. A provider response must be non-empty before it is returned. More advanced schema validation, provider health tracking, rate-limit-aware cooldowns, and task-specific model selection are planned.
+
+## Planned creative workflow
 
 1. Understand — classify the request and extract constraints.
 2. Plan — create a creative brief and production strategy.
@@ -32,23 +93,20 @@ PromptForge Agent is an autonomous creative prompt-engineering system. It transf
 ## Planned architecture
 
 - Python 3.12+
-- FastAPI API
-- Pydantic schemas
+- FastAPI API and Pydantic schemas
 - Provider-neutral LLM gateway
 - Modular agent orchestration
-- Local-first storage with optional Supabase persistence
-- GitHub Actions for automated tests and linting
+- Composition Frames and cinematography knowledge base
+- Project memory and export formats
+- Optional Supabase persistence
+- Web dashboard in a later milestone
 
-## Repository status
+## Security
 
-The repository is being initialized. The first milestone is a reliable Python core: configuration, provider routing, prompt workflow, structured outputs, validation, and tests. A web interface and persistent cloud storage follow after the core passes tests.
-
-## Configuration and security
-
-- Never commit API keys or environment files.
-- Use the example environment file as the configuration template.
-- Provider free-tier availability, model IDs, quotas, and terms can change. Configure model IDs rather than assuming a permanent free model.
-- A fallback is considered successful only after the response passes validation.
+- Never commit API keys, tokens, or local environment files.
+- Use GitHub Actions secrets for deployment credentials.
+- Treat model output as untrusted input.
+- Do not execute generated code or arbitrary tool instructions from model output.
 
 ## Non-goals
 
