@@ -29,6 +29,28 @@ class AllProvidersFailed(RuntimeError):
         super().__init__("All configured free-model providers failed: " + "; ".join(failures))
 
 
+def _provider_error(exc: Exception) -> str:
+    """Return actionable, bounded provider diagnostics without exposing credentials."""
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    detail = getattr(exc, "body", None)
+    if not detail and response is not None:
+        try:
+            detail = response.text
+        except Exception:
+            detail = None
+    if isinstance(detail, dict):
+        error = detail.get("error", detail)
+        if isinstance(error, dict):
+            detail = error.get("message") or error.get("code") or str(error)
+        else:
+            detail = str(error)
+    if detail:
+        clean = " ".join(str(detail).split())[:280]
+        return f"HTTP {status}: {clean}" if status else clean
+    return f"HTTP {status}" if status else type(exc).__name__
+
+
 PROVIDER_BASE_URLS = {
     "openrouter": "https://openrouter.ai/api/v1",
     "groq": "https://api.groq.com/openai/v1",
@@ -203,13 +225,9 @@ class ModelRouter:
                             provider, model, messages, temperature, max_tokens
                         )
                     except Exception as exc:
-                        status = getattr(getattr(exc, "response", None), "status_code", None)
-                        reason = f"HTTP {status}" if status else type(exc).__name__
-                        failures.append(f"{provider.name}/{model}: {reason}")
+                        failures.append(f"{provider.name}/{model}: {_provider_error(exc)}")
             except Exception as exc:
-                status = getattr(getattr(exc, "response", None), "status_code", None)
-                reason = f"HTTP {status}" if status else type(exc).__name__
-                failures.append(f"{provider.name}: {reason}")
+                failures.append(f"{provider.name}: {_provider_error(exc)}")
 
         if not self.providers:
             failures.append("No provider API keys configured. Add at least one free-tier key.")
