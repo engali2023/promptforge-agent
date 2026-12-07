@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from openai import APIError, AsyncOpenAI
+from openai import AsyncOpenAI
 
 from app.config import Settings
 from app.schemas import ProviderCredentials
@@ -42,12 +42,11 @@ FREE_MODEL_ROUTE = "openrouter/free"
 GROQ_FREE_MODELS = (
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
-    "qwen/qwen3.8-27b",
 )
 # NVIDIA marks this hosted endpoint as a Free Endpoint in its API catalog.
 NVIDIA_FREE_MODELS = ("nvidia/nemotron-3.5-super-vl-120b-a12b",)
 # Cohere's Command A+ model is listed as free until rate limits are reached.
-COHERE_FREE_MODELS = ("command-a-plus-05-2026",)
+COHERE_FREE_MODELS = ("command-a-03-2025",)
 
 
 class ModelRouter:
