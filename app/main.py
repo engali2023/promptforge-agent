@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.agents.orchestrator import CreativePromptPipeline
@@ -10,14 +10,19 @@ from app.config import get_settings
 from app.knowledge.composition_frames import get_frame, list_frames
 from app.knowledge.platforms import get_platform_guide, list_platforms
 from app.providers.router import AllProvidersFailed, ModelRouter
-from app.schemas import PromptRefineRequest, PromptRequest
+from app.schemas import (
+    PromptRefineRequest,
+    PromptRequest,
+    ProviderCredentials,
+    ProviderTestRequest,
+)
 from app.services.export import export_json, export_markdown
 from app.services.quality import evaluate_prompt
 
 app = FastAPI(
     title="PromptForge Agent",
     description="Autonomous creative prompt engineering. Text outputs only; no media generation.",
-    version="0.3.0",
+    version="0.4.0",
 )
 STATIC_DIR = Path(__file__).parent / "static"
 if STATIC_DIR.exists():
@@ -26,7 +31,7 @@ if STATIC_DIR.exists():
 
 @app.get("/")
 async def root():
-    return {"service": "PromptForge Agent", "interface": "/app/", "api_docs": "/docs"}
+    return RedirectResponse(url="/app/")
 
 
 @app.get("/health")
@@ -54,11 +59,48 @@ async def platforms() -> dict:
     return {"count": len(items), "items": items}
 
 
+@app.get("/api/v1/providers")
+async def supported_providers() -> dict:
+    return {
+        "storage": "browser-local",
+        "providers": [
+            {"id": "openrouter", "name": "OpenRouter", "default_model": "openrouter/free"},
+            {"id": "groq", "name": "Groq", "default_model": ""},
+            {"id": "nvidia", "name": "NVIDIA NIM", "default_model": ""},
+        ],
+        "note": "API keys are supplied by the browser per request and are not stored by this service.",
+    }
+
+
+@app.post("/api/v1/providers/test")
+async def test_provider(request: ProviderTestRequest) -> dict:
+    credentials = ProviderCredentials(
+        **{
+            f"{request.provider}_api_key": request.api_key,
+            f"{request.provider}_model": request.model,
+            "provider_order": [request.provider],
+        }
+    )
+    router = ModelRouter(get_settings(), credentials)
+    try:
+        result = await router.complete(
+            [{"role": "user", "content": "Reply with exactly: connection_ok"}],
+            temperature=0,
+            max_tokens=20,
+        )
+    except AllProvidersFailed as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"message": "Provider connection failed.", "failures": exc.failures},
+        ) from exc
+    return {"ok": True, "provider": result.provider, "model": result.model}
+
+
 @app.post("/api/v1/prompts/generate")
 async def generate_prompt(request: PromptRequest) -> dict:
     settings = get_settings()
     pipeline = CreativePromptPipeline(
-        ModelRouter(settings),
+        ModelRouter(settings, request.provider_credentials),
         max_refinement_rounds=settings.max_refinement_rounds,
     )
     try:
@@ -66,7 +108,7 @@ async def generate_prompt(request: PromptRequest) -> dict:
     except AllProvidersFailed as exc:
         raise HTTPException(
             status_code=503,
-            detail={"message": "All configured LLM providers failed.", "failures": exc.failures},
+            detail={"message": "All browser-configured LLM providers failed.", "failures": exc.failures},
         ) from exc
     return {
         "final_prompt": result.final_prompt,
@@ -85,7 +127,7 @@ async def generate_prompt(request: PromptRequest) -> dict:
 @app.post("/api/v1/prompts/reverse-engineer")
 async def reverse_engineer_prompt(request: PromptRefineRequest) -> dict:
     settings = get_settings()
-    router = ModelRouter(settings)
+    router = ModelRouter(settings, request.provider_credentials)
     guide = get_platform_guide(request.target_platform)
     message = f"""TARGET PLATFORM: {guide.name}
 PLATFORM GUIDANCE: {guide.guidance}
@@ -107,7 +149,7 @@ EXISTING PROMPT:
     except AllProvidersFailed as exc:
         raise HTTPException(
             status_code=503,
-            detail={"message": "All configured LLM providers failed.", "failures": exc.failures},
+            detail={"message": "All browser-configured LLM providers failed.", "failures": exc.failures},
         ) from exc
     return {
         "analysis_and_improved_prompt": result.content,
@@ -135,13 +177,8 @@ async def export_prompt_json(payload: dict) -> str:
 
 @app.get("/api/v1/models/status")
 async def model_status() -> dict:
-    settings = get_settings()
-    router = ModelRouter(settings)
     return {
-        "configured_providers": [
-            {"name": provider.name, "model": provider.model, "configured": True}
-            for provider in router.providers
-        ],
-        "provider_order": settings.ordered_providers(),
-        "note": "Configuration only; live health is checked during generation.",
+        "configured_providers": [],
+        "provider_order": [],
+        "note": "Provider credentials are managed in the browser and are intentionally not stored server-side.",
     }
