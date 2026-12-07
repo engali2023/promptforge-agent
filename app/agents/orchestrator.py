@@ -1,7 +1,7 @@
 """Sequential multi-agent orchestration for text-only prompt engineering."""
 from dataclasses import dataclass
 from app.agents import prompts as instructions
-from app.knowledge.composition_frames import list_frames
+from app.knowledge.composition_frames import list_frames, select_frames
 from app.knowledge.platforms import get_platform_guide
 from app.providers.router import ModelRouter
 from app.schemas import PromptRequest
@@ -30,7 +30,7 @@ class CreativePromptPipeline:
 
     async def run(self, request: PromptRequest) -> PipelineResult:
         guide = get_platform_guide(request.target_platform)
-        atlas = list_frames()
+        atlas = select_frames(request.domain, request.idea, limit=18)
         atlas_context = "\n".join(
             f'{c["id"]} | {c["category"]} | {c["name"]}: {c["use_when"]} {c["prompt_instruction"]}'
             for c in atlas
@@ -87,7 +87,7 @@ CAUTIONS:
             artifacts=stages | {"critique": critique_text},
             notes=[
                 f"Completed {len(calls)} specialist LLM calls.",
-                f"Composition reference atlas contains {len(atlas)} cards.",
+                f"Composition shortlist selected {len(atlas)} relevant cards from the 110-card atlas.",
                 "The numeric score is a deterministic completeness diagnostic, not an objective quality guarantee.",
                 "Reference context is text-only in this release; no media is generated or uploaded.",
             ],
