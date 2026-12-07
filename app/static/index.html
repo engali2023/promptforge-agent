@@ -45,6 +45,7 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summar
 <div class="actions"><button class="secondary" id="copy">Copy prompt</button><button class="secondary" id="download">Download .txt</button><button class="secondary" id="markdown">Download package .md</button></div>
 <div><span class="muted">Completeness diagnostic</span> <span class="score" id="score">—</span></div><div class="muted" id="meta"></div>
 <details><summary>Creative process artifacts</summary><div id="artifacts" class="muted"></div></details>
+<details><summary>Reverse-engineer an existing prompt</summary><label for="existing">Paste an existing prompt</label><textarea id="existing" placeholder="Paste the prompt you want to analyze and improve..."></textarea><label for="improve">Improvement goal</label><input id="improve" placeholder="Make it more cinematic, precise, and platform-specific"><button class="secondary" id="reverse" style="margin-top:10px">Analyze & improve prompt</button><div class="status" id="reverseStatus"></div></details>
 </section></main>
 <script>
 const $=id=>document.getElementById(id);let last=null;
