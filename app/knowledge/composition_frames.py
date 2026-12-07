@@ -43,3 +43,38 @@ def list_frames(category: str | None = None) -> list[dict[str, str]]:
 def get_frame(frame_id: str) -> dict[str, str] | None:
     card = COMPOSITION_INDEX.get(frame_id.upper())
     return asdict(card) if card else None
+
+def select_frames(domain: str, idea: str, limit: int = 18) -> list[dict[str, str]]:
+    """Return a compact, deterministic shortlist for the composition agent."""
+    text = f"{domain} {idea}".casefold()
+    keywords = {
+        "product": ("product", "advert", "commercial", "perfume", "عطر", "منتج", "إعلان"),
+        "portrait": ("portrait", "person", "character", "face", "شخصية", "وجه", "إنسان"),
+        "editorial": ("poster", "graphic", "design", "layout", "brand", "ملصق", "تصميم", "هوية"),
+        "motion": ("video", "action", "motion", "dynamic", "فيديو", "حركة", "مشهد"),
+        "depth": ("architecture", "interior", "environment", "space", "عمارة", "داخلي", "بيئة"),
+    }
+    selected_categories = {
+        category for category, terms in keywords.items() if any(term in text for term in terms)
+    }
+    preferred = []
+    for card in COMPOSITION_FRAMES:
+        category = card.category.casefold()
+        include = (
+            (category.startswith("product") and "product" in selected_categories)
+            or (category.startswith("portrait") and "portrait" in selected_categories)
+            or (category.startswith("editorial") and "editorial" in selected_categories)
+            or (category.startswith("motion") and "motion" in selected_categories)
+            or (category.startswith("depth") and "depth" in selected_categories)
+            or category.startswith("balance")
+            or category.startswith("framing")
+            or category.startswith("lines")
+            or category.startswith("space")
+            or category.startswith("camera")
+            or category.startswith("scale")
+        )
+        if include:
+            preferred.append(card)
+    if len(preferred) < limit:
+        preferred.extend(card for card in COMPOSITION_FRAMES if card not in preferred)
+    return [asdict(card) for card in preferred[:max(1, limit)]]
