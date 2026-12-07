@@ -64,11 +64,12 @@ async def supported_providers() -> dict:
     return {
         "storage": "browser-local",
         "providers": [
-            {"id": "openrouter", "name": "OpenRouter", "default_model": "openrouter/free"},
-            {"id": "groq", "name": "Groq", "default_model": ""},
-            {"id": "nvidia", "name": "NVIDIA NIM", "default_model": ""},
+            {"id": "openrouter", "name": "OpenRouter", "default_model": "openrouter/free", "mode": "automatic-free-only"},
         ],
-        "note": "API keys are supplied by the browser per request and are not stored by this service.",
+        "mode": "free-only",
+        "selection": "automatic",
+        "model_route": "openrouter/free",
+        "note": "Only OpenRouter automatic free routing is enabled. Paid model IDs and unverified provider catalogs are not used.",
     }
 
 
@@ -179,6 +180,9 @@ async def export_prompt_json(payload: dict) -> str:
 async def model_status() -> dict:
     return {
         "configured_providers": [],
-        "provider_order": [],
-        "note": "Provider credentials are managed in the browser and are intentionally not stored server-side.",
+        "provider_order": ["openrouter"],
+        "mode": "free-only",
+        "selection": "automatic",
+        "model_route": "openrouter/free",
+        "note": "The actual free model is selected dynamically by OpenRouter for each request.",
     }
