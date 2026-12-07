@@ -18,9 +18,12 @@ class Settings(BaseSettings):
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     nvidia_model: str = ""
-    provider_order: str = "openrouter,groq,nvidia"
+    cohere_api_key: str = ""
+    cohere_base_url: str = "https://api.cohere.com/v2"
+    cohere_model: str = "command-a-03-2025"
+    provider_order: str = "openrouter,groq,nvidia,cohere"
     request_timeout_seconds: float = 60.0
-    max_provider_attempts: int = 3
+    max_provider_attempts: int = 4
     min_quality_score: int = 95
     max_refinement_rounds: int = 2
 
@@ -31,10 +34,11 @@ class Settings(BaseSettings):
     )
 
     def ordered_providers(self) -> list[str]:
+        allowed = {"openrouter", "groq", "nvidia", "cohere"}
         return [
             item.strip().lower()
             for item in self.provider_order.split(",")
-            if item.strip()
+            if item.strip().lower() in allowed
         ]
 
 
