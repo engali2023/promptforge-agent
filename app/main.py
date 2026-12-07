@@ -1,80 +1,108 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 
 from app.config import get_settings
+from app.knowledge.composition_frames import get_frame, list_frames
+from app.knowledge.platforms import list_platforms
 from app.providers.router import AllProvidersFailed, ModelRouter
-from app.schemas import PromptRequest, PromptResponse
-from app.services.quality import evaluate_prompt
-
+from app.schemas import PromptRequest
+from app.agents.orchestrator import CreativePromptPipeline
+from app.services.export import export_json, export_markdown
 
 app = FastAPI(
     title="PromptForge Agent",
-    description="Autonomous creative prompt engineering. Prompt generation only; no media generation.",
-    version="0.1.0",
+    description="Autonomous creative prompt engineering. Text outputs only; no media generation.",
+    version="0.2.0",
 )
 
+STATIC_DIR = Path(__file__).parent / "static"
+if STATIC_DIR.exists():
+    app.mount("/app", StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
 
-SYSTEM_PROMPT = """You are PromptForge Agent, a senior creative prompt engineer and production director.
-Your only deliverable is text: professional prompts and supporting creative documents.
-Never claim to generate, render, create, or export image, video, or audio media.
-Turn the user's idea into one complete, precise, production-ready prompt.
-Use only relevant technical details. Do not invent platform capabilities or unsupported parameters.
-When relevant, specify subject, context, visual hierarchy, composition, framing, camera and lens,
-lighting, color palette, materials, atmosphere, style, continuity, constraints, and negative guidance.
-Resolve contradictions. Preserve every explicit user constraint.
-Write the final prompt in the requested language. Return the prompt itself, not an explanation."""
+
+@app.get("/")
+async def root():
+    return {"service": "PromptForge Agent", "interface": "/app/", "api_docs": "/docs"}
 
 
 @app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "promptforge-agent"}
+async def health() -> dict:
+    return {"status": "ok", "service": "promptforge-agent", "mode": "prompt-engineering-only"}
 
 
-@app.post("/api/v1/prompts/generate", response_model=PromptResponse)
-async def generate_prompt(request: PromptRequest) -> PromptResponse:
+@app.get("/api/v1/knowledge/composition-frames")
+async def composition_frames(category: str | None = None) -> dict:
+    cards = list_frames(category)
+    return {"count": len(cards), "items": cards}
+
+
+@app.get("/api/v1/knowledge/composition-frames/{frame_id}")
+async def composition_frame(frame_id: str) -> dict:
+    card = get_frame(frame_id)
+    if not card:
+        raise HTTPException(status_code=404, detail="Composition frame not found")
+    return card
+
+
+@app.get("/api/v1/knowledge/platforms")
+async def platforms() -> dict:
+    items = list_platforms()
+    return {"count": len(items), "items": items}
+
+
+@app.post("/api/v1/prompts/generate")
+async def generate_prompt(request: PromptRequest) -> dict:
     settings = get_settings()
-    router = ModelRouter(settings)
-
-    user_message = f"""Create a final professional prompt from this brief.
-
-Domain: {request.domain}
-Target platform: {request.target_platform}
-Output language: {request.language}
-Aspect ratio: {request.aspect_ratio or "Choose only if appropriate"}
-Duration: {request.duration_seconds or "Not applicable or unspecified"}
-Constraints:
-{chr(10).join("- " + item for item in request.constraints) or "- No additional constraints"}
-
-Reference context:
-{request.reference_context or "None"}
-
-User idea:
-{request.idea}
-
-Return only the complete final prompt. Make it specific, coherent, and directly usable."""
-
+    pipeline = CreativePromptPipeline(
+        ModelRouter(settings),
+        max_refinement_rounds=settings.max_refinement_rounds,
+    )
     try:
-        result = await router.complete([
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_message},
-        ])
+        result = await pipeline.run(request)
     except AllProvidersFailed as exc:
         raise HTTPException(status_code=503, detail={
-            "message": "No configured model provider is currently available.",
+            "message": "All configured LLM providers failed.",
             "failures": exc.failures,
         }) from exc
+    return {
+        "final_prompt": result.final_prompt,
+        "domain": request.domain,
+        "target_platform": request.target_platform,
+        "language": request.language,
+        "quality": result.quality,
+        "provider": result.provider,
+        "model": result.model,
+        "refinement_rounds": result.refinement_rounds,
+        "artifacts": result.artifacts,
+        "notes": result.notes,
+    }
 
-    quality = evaluate_prompt(result.content, request.target_platform)
-    return PromptResponse(
-        final_prompt=result.content,
-        domain=request.domain,
-        target_platform=request.target_platform,
-        language=request.language,
-        quality=quality,
-        provider=result.provider,
-        model=result.model,
-        refinement_rounds=0,
-        notes=[
-            "The current quality score is a deterministic heuristic baseline.",
-            "No image, video, or audio generation is performed.",
+
+@app.post("/api/v1/prompts/export/markdown", response_class=PlainTextResponse)
+async def export_prompt_markdown(payload: dict) -> str:
+    if not payload.get("final_prompt"):
+        raise HTTPException(status_code=422, detail="final_prompt is required")
+    return export_markdown(payload)
+
+
+@app.post("/api/v1/prompts/export/json", response_class=PlainTextResponse)
+async def export_prompt_json(payload: dict) -> str:
+    if not payload.get("final_prompt"):
+        raise HTTPException(status_code=422, detail="final_prompt is required")
+    return export_json(payload)
+
+
+@app.get("/api/v1/models/status")
+async def model_status() -> dict:
+    settings = get_settings()
+    router = ModelRouter(settings)
+    return {
+        "configured_providers": [
+            {"name": p.name, "model": p.model, "configured": True}
+            for p in router.providers
         ],
-    )
+        "provider_order": settings.ordered_providers(),
+        "note": "Configuration only; live health is checked during generation.",
+    }
