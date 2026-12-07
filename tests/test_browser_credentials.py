@@ -1,44 +1,49 @@
 from app.config import Settings
-from app.providers.router import ModelRouter
+from app.providers.router import FREE_MODEL_ROUTE, ModelRouter
 from app.schemas import ProviderCredentials
 
 
-def test_browser_credentials_use_fixed_provider_urls_and_priority():
+def test_browser_credentials_always_use_automatic_free_route():
     credentials = ProviderCredentials(
         openrouter_api_key="or-test-key",
-        openrouter_model="openrouter/free",
+        openrouter_model="some/paid-model",
         groq_api_key="groq-test-key",
-        groq_model="groq/test-model",
+        groq_model="some/groq-model",
         nvidia_api_key="nv-test-key",
-        nvidia_model="nvidia/test-model",
-        provider_order=["groq", "openrouter", "nvidia"],
+        nvidia_model="some/nvidia-model",
+        provider_order=["groq", "nvidia", "openrouter"],
     )
     router = ModelRouter(Settings(), credentials)
 
-    assert [provider.name for provider in router.providers] == [
-        "groq", "openrouter", "nvidia"
-    ]
-    assert router.providers[0].base_url == "https://api.groq.com/openai/v1"
-    assert router.providers[1].base_url == "https://openrouter.ai/api/v1"
-    assert router.providers[2].base_url == "https://integrate.api.nvidia.com/v1"
+    assert len(router.providers) == 1
+    assert router.providers[0].name == "openrouter"
+    assert router.providers[0].model == FREE_MODEL_ROUTE == "openrouter/free"
+    assert router.providers[0].base_url == "https://openrouter.ai/api/v1"
 
 
-def test_browser_credentials_do_not_fall_back_to_server_secrets():
-    credentials = ProviderCredentials(provider_order=["openrouter", "groq", "nvidia"])
-    settings = Settings(
-        openrouter_api_key="server-secret",
-        openrouter_model="openrouter/free",
-        groq_api_key="server-groq-secret",
+def test_no_openrouter_key_means_no_paid_or_unverified_fallback():
+    credentials = ProviderCredentials(
+        groq_api_key="groq-test-key",
         groq_model="groq/model",
+        nvidia_api_key="nv-test-key",
+        nvidia_model="nvidia/model",
+    )
+    settings = Settings(
+        openrouter_api_key="server-openrouter-secret",
+        groq_api_key="server-groq-secret",
+        groq_model="groq/server-model",
     )
     router = ModelRouter(settings, credentials)
 
     assert router.providers == []
 
 
-def test_duplicate_provider_priority_is_rejected():
-    try:
-        ProviderCredentials(provider_order=["groq", "groq"])
-    except ValueError:
-        return
-    raise AssertionError("duplicate provider names should be rejected")
+def test_self_hosted_server_key_uses_same_free_route():
+    settings = Settings(
+        openrouter_api_key="server-openrouter-key",
+        openrouter_model="some/paid-model",
+    )
+    router = ModelRouter(settings)
+
+    assert len(router.providers) == 1
+    assert router.providers[0].model == "openrouter/free"
