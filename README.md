@@ -2,119 +2,95 @@
 
 **From Ideas to Production-Ready Prompts.**
 
-PromptForge Agent is a creative prompt-engineering system that transforms a short brief into structured, platform-aware prompts for image, video, photography, advertising, and design workflows.
+An autonomous multi-agent creative prompt-engineering system that turns an idea into a structured, platform-aware prompt for image, video, photography, advertising, and design workflows.
 
-> **Scope boundary:** PromptForge writes, evaluates, refines, organizes, and exports prompts only. It does not generate images, videos, audio, or other media.
+> **Strict scope:** PromptForge creates text only: prompts, creative briefs, visual bibles, shot plans, critiques, quality reports, and exports. It does not generate images, videos, audio, or other media.
 
-## Current implementation status
+## Included
+- FastAPI backend with typed request validation.
+- Specialist workflow: Creative Director, Art Director, Composition Expert, Cinematographer, Prompt Engineer, Critic, and Refiner.
+- OpenAI-compatible gateway for configured OpenRouter, Groq, and NVIDIA endpoints.
+- Configurable provider priority and sequential fallback.
+- 110-card Composition Frames Atlas with filtering and lookup.
+- Platform guidance for Midjourney, FLUX, Stable Diffusion, Google Flow/Veo, Sora, Runway, Adobe Firefly, and generic prompts.
+- Deterministic completeness diagnostics plus LLM critique/refinement.
+- JSON and Markdown exports.
+- Lightweight browser interface at `/app/`.
+- GitHub Actions CI and automated tests.
 
-The repository currently contains an initial runnable Python API foundation:
+## Explicit exclusions
+No image, video, or audio generation. No direct image upload or visual inspection in this release; reference analysis uses text observations. Persistent project memory and user accounts are not included yet. Free tiers, quotas, and model identifiers can change.
 
-- FastAPI application and health endpoint
-- Typed request and response schemas
-- Configurable OpenAI-compatible provider router
-- Sequential provider fallback
-- First-pass deterministic prompt quality heuristic
-- Initial automated tests and GitHub Actions workflow
+## Quick start
+Requires Python 3.12+.
 
-The full multi-agent production workflow, iterative critique/refinement loop, composition knowledge atlas, project memory, frontend, and export features are planned milestones, not yet implemented. The heuristic score is an early diagnostic and is not a guarantee of output quality.
+    git clone https://github.com/engali2023/promptforge-agent.git
+    cd promptforge-agent
+    python -m venv .venv
 
-## Run locally
+Activate:
+- Windows PowerShell: `.venv\\Scripts\\Activate.ps1`
+- macOS/Linux: `source .venv/bin/activate`
 
-Requirements: Python 3.12+
+Install:
 
-```bash
-git clone https://github.com/engali2023/promptforge-agent.git
-cd promptforge-agent
+    pip install -e ".[dev]"
 
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
+Copy `.env.example` to `.env` and add at least one provider API key plus its exact currently available model ID. Never commit `.env`.
 
-pip install -e ".[dev]"
-```
+Run:
 
-Create a local `.env` from `.env.example`, then add at least one provider API key and the exact model ID available to your account. Do not commit `.env`.
+    uvicorn app.main:app --reload
 
-Start the API:
+Open the browser interface at http://127.0.0.1:8000/app/ and API docs at http://127.0.0.1:8000/docs.
 
-```bash
-uvicorn app.main:app --reload
-```
+## Example request
 
-Open the interactive API documentation at http://127.0.0.1:8000/docs.
+    curl -X POST http://127.0.0.1:8000/api/v1/prompts/generate \
+      -H "Content-Type: application/json" \
+      -d '{
+        "idea": "A premium cinematic perfume advertisement",
+        "domain": "advertising",
+        "target_platform": "google_flow",
+        "language": "English",
+        "duration_seconds": 15,
+        "constraints": ["Preserve exact bottle design", "No added text"]
+      }'
 
-Health check:
-
-```bash
-curl http://127.0.0.1:8000/health
-```
-
-Generate a prompt:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/prompts/generate \
-  -H "Content-Type: application/json" \
-  -d '{
-    "idea": "A premium cinematic perfume advertisement",
-    "domain": "advertising",
-    "target_platform": "platform-agnostic",
-    "language": "English",
-    "constraints": ["Preserve the exact bottle design", "No added text"]
-  }'
-```
-
-Run tests and lint:
-
-```bash
-pytest -q
-ruff check .
-```
+## API
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | / | Service information |
+| GET | /health | Health check |
+| GET | /api/v1/knowledge/composition-frames | List/filter atlas |
+| GET | /api/v1/knowledge/composition-frames/{frame_id} | Get atlas card |
+| GET | /api/v1/knowledge/platforms | Platform profiles |
+| GET | /api/v1/models/status | Configured providers |
+| POST | /api/v1/prompts/generate | Run multi-agent workflow |
+| POST | /api/v1/prompts/export/markdown | Export Markdown |
+| POST | /api/v1/prompts/export/json | Export JSON |
 
 ## Provider configuration
+Configure credentials and model IDs in `.env`:
+- `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`
+- `GROQ_API_KEY`, `GROQ_MODEL`
+- `NVIDIA_API_KEY`, `NVIDIA_MODEL`
+- `PROVIDER_ORDER=openrouter,groq,nvidia`
 
-The initial gateway supports OpenAI-compatible chat-completions endpoints for OpenRouter, Groq, and NVIDIA NIM. Set the provider key, base URL, and model ID in `.env`. Provider free-tier availability, quotas, model identifiers, and terms can change. A configured provider is not assumed to be free or available.
+Only providers with both a key and model ID are attempted. A provider's model list does not imply that a model is free or enabled for your account. Verify current terms, quotas, model availability, and rate limits with the provider.
 
-The gateway tries configured providers in `PROVIDER_ORDER`. A provider response must be non-empty before it is returned. More advanced schema validation, provider health tracking, rate-limit-aware cooldowns, and task-specific model selection are planned.
+## Workflow and quality
+Specialist agents plan, establish visual direction, select composition, define cinematography, write a final prompt, critique it, and refine it for the configured rounds. The numeric score is a deterministic completeness heuristic, not an objective aesthetic judgment or a promise of a particular score. Review the critique and final prompt before use.
 
-## Planned creative workflow
+## Tests
 
-1. Understand — classify the request and extract constraints.
-2. Plan — create a creative brief and production strategy.
-3. Design — establish visual direction, composition, and shot architecture.
-4. Compose — write a complete platform-aware prompt.
-5. Critique — detect ambiguity, omissions, conflicts, and unsupported claims.
-6. Refine — improve the prompt against the critique.
-7. Score — produce a transparent quality report.
-8. Deliver — return the final prompt and structured project artifacts.
+    pytest -q
+    ruff check .
 
-## Planned architecture
-
-- Python 3.12+
-- FastAPI API and Pydantic schemas
-- Provider-neutral LLM gateway
-- Modular agent orchestration
-- Composition Frames and cinematography knowledge base
-- Project memory and export formats
-- Optional Supabase persistence
-- Web dashboard in a later milestone
+See [Architecture](docs/ARCHITECTURE.md) and [API](docs/API.md).
 
 ## Security
-
-- Never commit API keys, tokens, or local environment files.
-- Use GitHub Actions secrets for deployment credentials.
-- Treat model output as untrusted input.
-- Do not execute generated code or arbitrary tool instructions from model output.
-
-## Non-goals
-
-- No image generation.
-- No video generation.
-- No audio generation.
-- No external publishing or browser automation.
+Do not commit secrets. Add authentication, request limits, and abuse protection before exposing the API publicly. Treat model output as untrusted; never execute it as code.
 
 ## License
-
-License selection will be finalized before public distribution.
+No license has been selected. Until one is added, standard copyright applies; do not assume the repository is open-source licensed.
