@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    openrouter_model: str = ""
+    openrouter_model: str = "openrouter/free"
     groq_api_key: str = ""
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = ""
