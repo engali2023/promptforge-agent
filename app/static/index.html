@@ -5,25 +5,25 @@
 <meta name="theme-color" content="#111318">
 <title>PromptForge Agent</title>
 <style>
-:root{color-scheme:dark;--bg:#101116;--panel:#191b23;--line:#30333f;--muted:#a2a6b5;--text:#f4f5f8;--accent:#d8a85b;--accent2:#f0cb8b}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#3a2a1b 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.6 Inter,system-ui,sans-serif}
+:root{--text-scale:1;color-scheme:dark;--bg:#101116;--panel:#191b23;--line:#30333f;--muted:#a2a6b5;--text:#f4f5f8;--accent:#d8a85b;--accent2:#f0cb8b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#3a2a1b 0,transparent 38%),var(--bg);color:var(--text);font:calc(15px * var(--text-scale))/1.6 Inter,system-ui,sans-serif}
 header{max-width:1180px;margin:auto;padding:28px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
-.brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.tag{color:var(--muted);font-size:12px}
+.header-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}.header-tools select{width:auto;min-width:112px;padding:8px}.header-tools button{padding:8px 10px}.brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.tag{color:var(--muted);font-size:12px}
 main{max-width:1180px;margin:36px auto;padding:0 24px;display:grid;grid-template-columns:minmax(300px,.85fr) minmax(380px,1.15fr);gap:22px}
 .panel{background:rgba(25,27,35,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 60px #0003}
-h1{font-size:30px;line-height:1.15;margin:0 0 8px}h2{font-size:17px;margin:0 0 16px}.muted{color:var(--muted)}
-label{display:block;font-size:13px;color:#d9dbe2;margin:15px 0 6px}
+h1{font-size:calc(30px * var(--text-scale));line-height:1.15;margin:0 0 8px}h2{font-size:calc(17px * var(--text-scale));margin:0 0 16px}.muted{color:var(--muted)}
+label{display:block;font-size:calc(13px * var(--text-scale));color:#d9dbe2;margin:15px 0 6px}
 input,select,textarea{width:100%;background:#101218;color:var(--text);border:1px solid #393d4a;border-radius:10px;padding:11px 12px;font:inherit}
 textarea{min-height:130px;resize:vertical}button{border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer}
 .primary{width:100%;margin-top:18px;background:linear-gradient(120deg,var(--accent),var(--accent2));color:#20170c}.secondary{background:#2b2e39;color:var(--text);border:1px solid #414553}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.result{min-height:270px;white-space:pre-wrap;overflow-wrap:anywhere;background:#101218;border:1px solid #303440;border-radius:12px;padding:16px;font:13px/1.7 ui-monospace,monospace}
-.pill{display:inline-block;border:1px solid #4d4639;border-radius:99px;padding:3px 9px;color:var(--accent2);font-size:11px;margin:4px 4px 12px 0}
-.status{font-size:12px;color:var(--muted);margin-top:12px;min-height:20px}.score{font-size:26px;color:var(--accent2);font-weight:800}
+.pill{display:inline-block;border:1px solid #4d4639;border-radius:99px;padding:3px 9px;color:var(--accent2);font-size:calc(11px * var(--text-scale));margin:4px 4px 12px 0}
+.status{font-size:calc(12px * var(--text-scale));color:var(--muted);margin-top:12px;min-height:20px}.score{font-size:calc(26px * var(--text-scale));color:var(--accent2);font-weight:800}
 details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--accent2)}
-@media(max-width:820px){main{grid-template-columns:1fr;margin:20px auto}header{padding:20px 18px}}
+@media(max-width:820px){main{grid-template-columns:1fr;margin:20px auto}header{padding:20px 18px;align-items:flex-start;gap:14px;flex-direction:column}.header-tools{justify-content:flex-start}}
 </style></head>
 <body>
-<header><div><div class="brand">PROMPT<span>FORGE</span></div><div class="tag">FROM IDEAS TO PRODUCTION-READY PROMPTS</div></div><div class="pill">TEXT-ONLY · NO MEDIA GENERATION</div></header>
+<header><div><div class="brand">PROMPT<span>FORGE</span></div><div class="tag" id="tagline">FROM IDEAS TO PRODUCTION-READY PROMPTS</div></div><div class="header-tools"><select id="uiLanguage" aria-label="Interface language"><option value="en">English</option><option value="ar">العربية</option></select><button class="secondary" id="textDown" type="button" aria-label="Decrease text size">A−</button><button class="secondary" id="textReset" type="button" aria-label="Reset text size">A</button><button class="secondary" id="textUp" type="button" aria-label="Increase text size">A+</button><button class="secondary" id="fullscreen" type="button">⛶ Full screen</button></div></header>
 <main>
 <section class="panel">
 <h1>Creative Prompt Studio</h1><p class="muted">Turn a rough idea into a production-ready prompt through specialist AI agents.</p>
@@ -58,8 +58,50 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summar
 <details><summary>Creative process artifacts</summary><div id="artifacts" class="muted"></div></details>
 <details><summary>Reverse-engineer an existing prompt</summary><label for="existing">Paste an existing prompt</label><textarea id="existing" placeholder="Paste the prompt you want to analyze and improve..."></textarea><label for="improve">Improvement goal</label><input id="improve" placeholder="Make it more cinematic, precise, and platform-specific"><button class="secondary" id="reverse" style="margin-top:10px">Analyze & improve prompt</button><div class="status" id="reverseStatus"></div></details>
 </section></main>
+<footer id="credit">An idea by Engineer Ali Moojid Abbas</footer>
 <script>
 const $=id=>document.getElementById(id);let last=null;
+const UI_PREFS_KEY='promptforge.ui-preferences.v1';
+const translations={
+ en:{tagline:'FROM IDEAS TO PRODUCTION-READY PROMPTS',title:'Creative Prompt Studio',intro:'Turn a rough idea into a production-ready prompt through specialist AI agents.',provider:'⚙ Provider Settings · Local browser key',keyNote:"Your key is saved only in this browser on this device. It is sent over HTTPS with requests and is not saved by PromptForge's server.",free:'AUTOMATIC FREE MODEL',keyLabel:'OpenRouter API Key',routeLabel:'Model routing',freeNote:'Automatic selection: OpenRouter chooses an available free model for each request. Paid model IDs are never sent.',save:'Save on this device',test:'Test free-model connection',clear:'Clear local key',idea:'Your idea',ideaPlaceholder:'Example: A cinematic luxury fragrance campaign with a dark amber atmosphere...',domain:'Creative domain',platform:'Target platform',language:'Prompt language',ratio:'Aspect ratio (optional)',duration:'Duration in seconds (video only)',constraints:'Constraints (one per line)',constraintsPlaceholder:'Preserve exact product design\nNo added text or logos',reference:'Reference observations (text only)',referencePlaceholder:'Describe the visual reference; image upload analysis is not available in this release.',generate:'✦ Engineer my final prompt',working:'Working through the creative team…',statusStart:'The agents are planning, composing, critiquing, and refining.',outputTitle:'Final production prompt',multi:'MULTI-AGENT WORKFLOW',atlas:'COMPOSITION ATLAS · 110 FRAMES',critique:'CRITIQUE + REFINEMENT',outputPlaceholder:'Your final prompt will appear here. Add your idea and run the creative workflow.',copy:'Copy prompt',download:'Download .txt',downloadMd:'Download package .md',diagnostic:'Completeness diagnostic',artifacts:'Creative process artifacts',reverse:'Reverse-engineer an existing prompt',paste:'Paste an existing prompt',improve:'Improvement goal',reverseButton:'Analyze & improve prompt',credit:'An idea by Engineer Ali Moojid Abbas',fullscreen:'⛶ Full screen',exitFullscreen:'⛶ Exit full screen',copied:'Final prompt copied.',missingKey:'Add an OpenRouter API key first.',connected:'OpenRouter free-model connection successful.',failed:'Connection test failed: ',arabic:'Arabic',english:'English',bilingual:'Bilingual',generic:'Platform agnostic',advertising:'Advertising & Commercial',image:'Image prompt',video:'Video & Cinematic',photo:'Photography',design:'Graphic & Brand Design',motion:'Motion Graphics',architecture:'Architecture',general:'General',flow:'Google Flow / Veo',midjourney:'Midjourney',flux:'FLUX',sd:'Stable Diffusion',sora:'Sora',runway:'Runway',firefly:'Adobe Firefly'},
+ ar:{tagline:'من الفكرة إلى برومبت احترافي جاهز للإنتاج',title:'استوديو هندسة البرومبتات',intro:'حوّل فكرتك الأولية إلى برومبت احترافي عبر فريق من وكلاء الذكاء الاصطناعي المتخصصين.',provider:'⚙ إعدادات المزوّد · مفتاح محلي في المتصفح',keyNote:'يُحفظ مفتاحك في هذا المتصفح وعلى هذا الجهاز فقط. يُرسل مع الطلب عبر HTTPS ولا يحتفظ به خادم PromptForge.',free:'اختيار تلقائي للنماذج المجانية',keyLabel:'مفتاح OpenRouter API',routeLabel:'آلية اختيار النموذج',freeNote:'اختيار تلقائي: يحدد OpenRouter نموذجاً مجانياً متاحاً لكل طلب. لا تُرسل معرّفات النماذج المدفوعة.',save:'حفظ على هذا الجهاز',test:'اختبار اتصال النموذج المجاني',clear:'مسح المفتاح المحلي',idea:'فكرتك',ideaPlaceholder:'مثال: حملة إعلانية سينمائية لعطر فاخر بأجواء كهرمانية داكنة...',domain:'المجال الإبداعي',platform:'منصة الاستخدام',language:'لغة البرومبت',ratio:'نسبة الأبعاد (اختياري)',duration:'المدة بالثواني (للفيديو فقط)',constraints:'القيود (كل قيد في سطر)',constraintsPlaceholder:'الحفاظ على تصميم المنتج الأصلي بدقة\nمنع إضافة نصوص أو شعارات',reference:'ملاحظات المرجع البصري (نص فقط)',referencePlaceholder:'صف المرجع البصري؛ تحليل الصور المرفوعة غير متاح في هذا الإصدار.',generate:'✦ هندسة البرومبت النهائي',working:'الفريق الإبداعي يعمل الآن…',statusStart:'الوكلاء يخططون ويصممون ويراجعون ويحسّنون البرومبت.',outputTitle:'البرومبت النهائي الجاهز للإنتاج',multi:'سير عمل متعدد الوكلاء',atlas:'أطلس التكوين · 110 إطاراً',critique:'النقد والتحسين',outputPlaceholder:'سيظهر البرومبت النهائي هنا. أضف فكرتك وابدأ سير العمل الإبداعي.',copy:'نسخ البرومبت',download:'تنزيل TXT',downloadMd:'تنزيل حزمة Markdown',diagnostic:'مؤشر اكتمال البرومبت',artifacts:'مراحل العمل الإبداعي',reverse:'تحليل برومبت وتحسينه',paste:'ألصق البرومبت الحالي',improve:'هدف التحسين',reverseButton:'تحليل وتحسين البرومبت',credit:'فكرة المهندس علي موجد عباس',fullscreen:'⛶ ملء الشاشة',exitFullscreen:'⛶ إنهاء ملء الشاشة',copied:'تم نسخ البرومبت النهائي.',missingKey:'أضف مفتاح OpenRouter API أولاً.',connected:'تم الاتصال بنجاح بموجّه النماذج المجانية.',failed:'فشل اختبار الاتصال: ',arabic:'العربية',english:'الإنجليزية',bilingual:'ثنائي اللغة',generic:'مناسب لجميع المنصات',advertising:'الإعلانات والحملات التجارية',image:'برومبت الصور',video:'الفيديو والسينما',photo:'التصوير الفوتوغرافي',design:'التصميم الجرافيكي والهوية',motion:'موشن جرافيك',architecture:'العمارة',general:'عام',flow:'Google Flow / Veo',midjourney:'Midjourney',flux:'FLUX',sd:'Stable Diffusion',sora:'Sora',runway:'Runway',firefly:'Adobe Firefly'}
+};
+function setLanguage(lang){
+ const t=translations[lang]||translations.en;document.documentElement.lang=lang;document.document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+ $('tagline').textContent=t.tagline;$('title') && ($('title').textContent='PromptForge Agent');
+ document.querySelector('h1').textContent=t.title;document.querySelector('main .panel p.muted').textContent=t.intro;
+ document.querySelector('.provider-settings summary').textContent=t.provider;
+ document.querySelector('.provider-settings>p').textContent=t.keyNote;
+ $('freeModelNote').textContent=t.freeNote;
+ const labels={'orKey':'keyLabel','orModel':'routeLabel','idea':'idea','domain':'domain','platform':'platform','language':'language','ratio':'ratio','duration':'duration','constraints':'constraints','reference':'reference','existing':'paste','improve':'improve'};
+ for(const [id,key] of Object.entries(labels)){const el=document.querySelector('label[for="'+id+'"]');if(el)el.textContent=t[key]}
+ $('idea').placeholder=t.ideaPlaceholder;$('constraints').placeholder=t.constraintsPlaceholder;$('reference').placeholder=t.referencePlaceholder;
+ $('saveProviders').textContent=t.save;$('testProviders').textContent=t.test;$('clearProviders').textContent=t.clear;$('submit').textContent=t.generate;
+ document.querySelectorAll('.panel h2')[0].textContent=t.outputTitle;
+ const pills=document.querySelectorAll('section.panel:nth-child(2) .pill');if(pills[0])pills[0].textContent=t.multi;if(pills[1])pills[1].textContent=t.atlas;if(pills[2])pills[2].textContent=t.critique;
+ $('output').textContent=last?last.final_prompt:t.outputPlaceholder;
+ $('copy').textContent=t.copy;$('download').textContent=t.download;$('markdown').textContent=t.downloadMd;
+ document.querySelector('.panel .muted')?.setAttribute('aria-label',t.diagnostic);
+ document.querySelectorAll('section.panel:nth-child(2) details summary')[0].textContent=t.artifacts;
+ document.querySelectorAll('section.panel:nth-child(2) details summary')[1].textContent=t.reverse;
+ $('reverse').textContent=t.reverseButton;$('credit').textContent=t.credit;
+ $('fullscreen').textContent=document.fullscreenElement?t.exitFullscreen:t.fullscreen;
+ const domainOptions={advertising:'advertising',image:'image',video:'video',photography:'photo',graphic_design:'design',motion_graphics:'motion',architecture:'architecture',general:'general'};
+ for(const opt of $('domain').options)opt.textContent=t[domainOptions[opt.value]];
+ const platformOptions={generic:'generic',google_flow:'flow',midjourney:'midjourney',flux:'flux',stable_diffusion:'sd',sora:'sora',runway:'runway',adobe_firefly:'firefly'};
+ for(const opt of $('platform').options)opt.textContent=t[platformOptions[opt.value]];
+ const languageOptions=['english','arabic','bilingual'];for(let i=0;i<$('language').options.length;i++)$('language').options[i].textContent=t[languageOptions[i]];
+ localStorage.setItem(UI_PREFS_KEY,JSON.stringify({language:lang,textScale:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--text-scale'))||1}));
+}
+function applyScale(scale){scale=Math.max(.9,Math.min(1.4,scale));document.documentElement.style.setProperty('--text-scale',String(scale));try{const p=JSON.parse(localStorage.getItem(UI_PREFS_KEY)||'{}');p.textScale=scale;localStorage.setItem(UI_PREFS_KEY,JSON.stringify(p))}catch{}}
+$('uiLanguage').addEventListener('change',e=>setLanguage(e.target.value));
+$('textUp').onclick=()=>applyScale((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--text-scale'))||1)+.1);
+$('textDown').onclick=()=>applyScale((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--text-scale'))||1)-.1);
+$('textReset').onclick=()=>applyScale(1);
+$('fullscreen').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(e){$('status').textContent='Fullscreen is not available in this browser.'}};
+document.addEventListener('fullscreenchange',()=>{const lang=$('uiLanguage').value;const t=translations[lang]||translations.en;$('fullscreen').textContent=document.fullscreenElement?t.exitFullscreen:t.fullscreen});
+try{const prefs=JSON.parse(localStorage.getItem(UI_PREFS_KEY)||'{}');if(prefs.textScale)applyScale(prefs.textScale);$('uiLanguage').value=prefs.language||'en';setLanguage($('uiLanguage').value)}catch{setLanguage('en')}
+
 const PROVIDER_STORAGE_KEY='promptforge.provider-settings.v1';
 const providerFields=['orKey'];
 function readProviderSettings(){return {
@@ -74,7 +116,7 @@ function requestCredentials(){return readProviderSettings()}
 loadProviderSettings();
 $('saveProviders').onclick=saveProviderSettings;
 $('clearProviders').onclick=()=>{localStorage.removeItem(PROVIDER_STORAGE_KEY);$('orKey').value='';$('providerStatus').textContent='Local OpenRouter key cleared.'};
-$('testProviders').onclick=async()=>{saveProviderSettings();const list=configuredProviders();if(!list.length){$('providerStatus').textContent='Add an API key and model ID first.';return}const btn=$('testProviders');btn.disabled=true;const outcomes=[];try{for(const p of list){$('providerStatus').textContent='Testing '+p.id+'…';try{const r=await fetch('/api/v1/providers/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:p.id,api_key:p.api_key,model:p.model})});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||JSON.stringify(d.detail||d));outcomes.push(p.id+': connected')}catch(e){outcomes.push(p.id+': failed ('+e.message+')')}}$('providerStatus').textContent=outcomes.join(' · ')}finally{btn.disabled=false}};
+$('testProviders').onclick=async()=>{saveProviderSettings();const list=configuredProviders();if(!list.length){$('providerStatus').textContent=translations[$('uiLanguage').value].missingKey;return}const btn=$('testProviders');btn.disabled=true;const outcomes=[];try{for(const p of list){$('providerStatus').textContent='Testing '+p.id+'…';try{const r=await fetch('/api/v1/providers/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:p.id,api_key:p.api_key,model:p.model})});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||JSON.stringify(d.detail||d));outcomes.push(p.id+': connected')}catch(e){outcomes.push(p.id+': failed ('+e.message+')')}}$('providerStatus').textContent=outcomes.join(' · ');if(outcomes.length&&outcomes[0].includes('connected'))$('providerStatus').textContent=translations[$('uiLanguage').value].connected}finally{btn.disabled=false}};
 
 $('form').addEventListener('submit',async e=>{
  e.preventDefault();const btn=$('submit');btn.disabled=true;btn.textContent='Working through the creative team…';$('status').textContent='The agents are planning, composing, critiquing, and refining.';
@@ -83,9 +125,9 @@ $('form').addEventListener('submit',async e=>{
  const body={idea:$('idea').value,domain:$('domain').value,target_platform:$('platform').value,language:$('language').value,aspect_ratio:$('ratio').value||null,duration_seconds:duration?Number(duration):null,constraints:$('constraints').value.split('\n').map(x=>x.trim()).filter(Boolean),reference_context:$('reference').value||null,provider_credentials:requestCredentials()};
  try{const response=await fetch('/api/v1/prompts/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw new Error(data.detail?.message||JSON.stringify(data.detail||data));last=data;$('output').textContent=data.final_prompt;$('score').textContent=(data.quality?.score??'—')+'/100';$('meta').textContent='Provider: '+data.provider+' · Model: '+data.model+' · Refinement rounds: '+data.refinement_rounds;$('artifacts').innerHTML='';for(const [k,v] of Object.entries(data.artifacts||{})){const d=document.createElement('details');const s=document.createElement('summary');s.textContent=k.replaceAll('_',' ');const p=document.createElement('pre');p.style.whiteSpace='pre-wrap';p.textContent=v;d.append(s,p);$('artifacts').append(d)}$('status').textContent='Completed using '+data.provider+'. Review the final prompt before using it.'}
  catch(err){$('output').textContent='';$('status').textContent='Error: '+err.message}
- finally{btn.disabled=false;btn.textContent='✦ Engineer my final prompt'}
+ finally{btn.disabled=false;btn.textContent=translations[$('uiLanguage').value].generate}
 });
-$('copy').onclick=async()=>{if(!last)return;await navigator.clipboard.writeText(last.final_prompt);$('status').textContent='Final prompt copied.'};
+$('copy').onclick=async()=>{if(!last)return;await navigator.clipboard.writeText(last.final_prompt);$('status').textContent=translations[$('uiLanguage').value].copied};
 function save(name,text,type){const blob=new Blob([text],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 $('download').onclick=()=>{if(last)save('promptforge-final-prompt.txt',last.final_prompt,'text/plain;charset=utf-8')};
 $('markdown').onclick=()=>{if(last)save('promptforge-prompt-package.md','# PromptForge Prompt Package\n\n## Final Prompt\n\n'+last.final_prompt+'\n\n## Quality\n\n'+JSON.stringify(last.quality,null,2)+'\n\n## Artifacts\n\n'+Object.entries(last.artifacts||{}).map(([k,v])=>'### '+k+'\n\n'+v).join('\n\n'),'text/markdown;charset=utf-8')};
