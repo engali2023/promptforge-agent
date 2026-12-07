@@ -27,7 +27,24 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summar
 <main>
 <section class="panel">
 <h1>Creative Prompt Studio</h1><p class="muted">Turn a rough idea into a production-ready prompt through specialist AI agents.</p>
-<form id="form">
+
+<details open class="provider-settings">
+<summary>⚙ Provider Settings · Local browser keys</summary>
+<p class="muted">Your keys are saved only in this browser on this device. They are sent over HTTPS with requests and are not saved by PromptForge's server.</p>
+<div class="pill">OPENROUTER</div>
+<label for="orKey">OpenRouter API Key</label><input id="orKey" type="password" autocomplete="off" placeholder="sk-or-…">
+<label for="orModel">OpenRouter Model</label><input id="orModel" value="openrouter/free" placeholder="openrouter/free">
+<div class="pill">GROQ</div>
+<label for="groqKey">Groq API Key</label><input id="groqKey" type="password" autocomplete="off" placeholder="gsk_…">
+<label for="groqModel">Groq Model ID</label><input id="groqModel" placeholder="e.g. currently supported model ID">
+<div class="pill">NVIDIA NIM</div>
+<label for="nvKey">NVIDIA API Key</label><input id="nvKey" type="password" autocomplete="off" placeholder="nvapi-…">
+<label for="nvModel">NVIDIA Model ID</label><input id="nvModel" placeholder="e.g. nvidia/model-name">
+<label for="providerOrder">Fallback priority</label><select id="providerOrder"><option value="openrouter,groq,nvidia">OpenRouter → Groq → NVIDIA</option><option value="groq,openrouter,nvidia">Groq → OpenRouter → NVIDIA</option><option value="nvidia,openrouter,groq">NVIDIA → OpenRouter → Groq</option><option value="openrouter,nvidia,groq">OpenRouter → NVIDIA → Groq</option></select>
+<div class="actions"><button class="secondary" type="button" id="saveProviders">Save on this device</button><button class="secondary" type="button" id="testProviders">Test configured providers</button><button class="secondary" type="button" id="clearProviders">Clear local keys</button></div>
+<div class="status" id="providerStatus" role="status"></div>
+</details>
+\n<form id="form">
 <label for="idea">Your idea</label><textarea id="idea" required minlength="5" placeholder="Example: A cinematic luxury fragrance campaign with a dark amber atmosphere..."></textarea>
 <label for="domain">Creative domain</label><select id="domain"><option value="advertising">Advertising & Commercial</option><option value="image">Image prompt</option><option value="video">Video & Cinematic</option><option value="photography">Photography</option><option value="graphic_design">Graphic & Brand Design</option><option value="motion_graphics">Motion Graphics</option><option value="architecture">Architecture</option><option value="general">General</option></select>
 <label for="platform">Target platform</label><select id="platform"><option value="generic">Platform agnostic</option><option value="google_flow">Google Flow / Veo</option><option value="midjourney">Midjourney</option><option value="flux">FLUX</option><option value="stable_diffusion">Stable Diffusion</option><option value="sora">Sora</option><option value="runway">Runway</option><option value="adobe_firefly">Adobe Firefly</option></select>
@@ -49,12 +66,33 @@ details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summar
 </section></main>
 <script>
 const $=id=>document.getElementById(id);let last=null;
+const PROVIDER_STORAGE_KEY='promptforge.provider-settings.v1';
+const providerFields=['orKey','orModel','groqKey','groqModel','nvKey','nvModel','providerOrder'];
+function readProviderSettings(){return {
+ openrouter_api_key:$('orKey').value.trim(),openrouter_model:$('orModel').value.trim()||'openrouter/free',
+ groq_api_key:$('groqKey').value.trim(),groq_model:$('groqModel').value.trim(),
+ nvidia_api_key:$('nvKey').value.trim(),nvidia_model:$('nvModel').value.trim(),
+ provider_order:$('providerOrder').value.split(',')
+}}
+function saveProviderSettings(){const data={};for(const id of providerFields)data[id]=$(id).value;localStorage.setItem(PROVIDER_STORAGE_KEY,JSON.stringify(data));$('providerStatus').textContent='Saved locally in this browser only.'}
+function loadProviderSettings(){try{const data=JSON.parse(localStorage.getItem(PROVIDER_STORAGE_KEY)||'{}');for(const id of providerFields)if(typeof data[id]==='string')$(id).value=data[id]}catch{$('providerStatus').textContent='Could not read local provider settings.'}}
+function configuredProviders(){const c=readProviderSettings();return [
+ {id:'openrouter',api_key:c.openrouter_api_key,model:c.openrouter_model},
+ {id:'groq',api_key:c.groq_api_key,model:c.groq_model},
+ {id:'nvidia',api_key:c.nvidia_api_key,model:c.nvidia_model}
+].filter(p=>p.api_key&&p.model)}
+function requestCredentials(){return readProviderSettings()}
+loadProviderSettings();
+$('saveProviders').onclick=saveProviderSettings;
+$('clearProviders').onclick=()=>{localStorage.removeItem(PROVIDER_STORAGE_KEY);for(const id of providerFields){if(id==='orModel')$(id).value='openrouter/free';else if(id==='providerOrder')$(id).value='openrouter,groq,nvidia';else $(id).value=''}$('providerStatus').textContent='Local provider keys cleared.'};
+$('testProviders').onclick=async()=>{saveProviderSettings();const list=configuredProviders();if(!list.length){$('providerStatus').textContent='Add an API key and model ID first.';return}const btn=$('testProviders');btn.disabled=true;const outcomes=[];try{for(const p of list){$('providerStatus').textContent='Testing '+p.id+'…';try{const r=await fetch('/api/v1/providers/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:p.id,api_key:p.api_key,model:p.model})});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||JSON.stringify(d.detail||d));outcomes.push(p.id+': connected')}catch(e){outcomes.push(p.id+': failed ('+e.message+')')}}$('providerStatus').textContent=outcomes.join(' · ')}finally{btn.disabled=false}};
+
 $('form').addEventListener('submit',async e=>{
  e.preventDefault();const btn=$('submit');btn.disabled=true;btn.textContent='Working through the creative team…';$('status').textContent='The agents are planning, composing, critiquing, and refining.';
  $('output').textContent='Generating your text prompt…';$('score').textContent='—';$('meta').textContent='';
  const duration=$('duration').value;
- const body={idea:$('idea').value,domain:$('domain').value,target_platform:$('platform').value,language:$('language').value,aspect_ratio:$('ratio').value||null,duration_seconds:duration?Number(duration):null,constraints:$('constraints').value.split('\n').map(x=>x.trim()).filter(Boolean),reference_context:$('reference').value||null};
- try{const response=await fetch('/api/v1/prompts/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw new Error(data.detail?.message||JSON.stringify(data.detail||data));last=data;$('output').textContent=data.final_prompt;$('score').textContent=(data.quality?.score??'—')+'/100';$('meta').textContent='Provider: '+data.provider+' · Model: '+data.model+' · Refinement rounds: '+data.refinement_rounds;$('artifacts').innerHTML='';for(const [k,v] of Object.entries(data.artifacts||{})){const d=document.createElement('details');const s=document.createElement('summary');s.textContent=k.replaceAll('_',' ');const p=document.createElement('pre');p.style.whiteSpace='pre-wrap';p.textContent=v;d.append(s,p);$('artifacts').append(d)}$('status').textContent='Completed. Review the final prompt before using it.'}
+ const body={idea:$('idea').value,domain:$('domain').value,target_platform:$('platform').value,language:$('language').value,aspect_ratio:$('ratio').value||null,duration_seconds:duration?Number(duration):null,constraints:$('constraints').value.split('\n').map(x=>x.trim()).filter(Boolean),reference_context:$('reference').value||null,provider_credentials:requestCredentials()};
+ try{const response=await fetch('/api/v1/prompts/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw new Error(data.detail?.message||JSON.stringify(data.detail||data));last=data;$('output').textContent=data.final_prompt;$('score').textContent=(data.quality?.score??'—')+'/100';$('meta').textContent='Provider: '+data.provider+' · Model: '+data.model+' · Refinement rounds: '+data.refinement_rounds;$('artifacts').innerHTML='';for(const [k,v] of Object.entries(data.artifacts||{})){const d=document.createElement('details');const s=document.createElement('summary');s.textContent=k.replaceAll('_',' ');const p=document.createElement('pre');p.style.whiteSpace='pre-wrap';p.textContent=v;d.append(s,p);$('artifacts').append(d)}$('status').textContent='Completed using '+data.provider+'. Review the final prompt before using it.'}
  catch(err){$('output').textContent='';$('status').textContent='Error: '+err.message}
  finally{btn.disabled=false;btn.textContent='✦ Engineer my final prompt'}
 });
@@ -68,7 +106,7 @@ $('reverse').onclick=async()=>{
  if(prompt.length<20){$('reverseStatus').textContent='Please paste a prompt with at least 20 characters.';return}
  const button=$('reverse');button.disabled=true;$('reverseStatus').textContent='Analyzing and improving the prompt…';
  try{
-  const response=await fetch('/api/v1/prompts/reverse-engineer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({existing_prompt:prompt,improvement_goal:$('improve').value||'Improve clarity, composition, specificity, and production readiness.',target_platform:$('platform').value,language:$('language').value})});
+  const response=await fetch('/api/v1/prompts/reverse-engineer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({existing_prompt:prompt,improvement_goal:$('improve').value||'Improve clarity, composition, specificity, and production readiness.',target_platform:$('platform').value,language:$('language').value,provider_credentials:requestCredentials()})});
   const data=await response.json();
   if(!response.ok)throw new Error(data.detail?.message||JSON.stringify(data.detail||data));
   $('output').textContent=data.analysis_and_improved_prompt;
