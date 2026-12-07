@@ -25,18 +25,22 @@ class ProviderConfig:
 class AllProvidersFailed(RuntimeError):
     def __init__(self, failures: list[str]):
         self.failures = failures
-        super().__init__("All configured LLM providers failed: " + "; ".join(failures))
+        super().__init__("All configured free-model routes failed: " + "; ".join(failures))
 
 
 PROVIDER_BASE_URLS = {
     "openrouter": "https://openrouter.ai/api/v1",
-    "groq": "https://api.groq.com/openai/v1",
-    "nvidia": "https://integrate.api.nvidia.com/v1",
 }
+
+FREE_MODEL_ROUTE = "openrouter/free"
 
 
 class ModelRouter:
-    """Sequential provider fallback; browser credentials are request-scoped and never persisted."""
+    """Strict free-only routing. OpenRouter selects an available $0 model per request.
+
+    Groq/NVIDIA credentials and arbitrary model IDs are intentionally ignored until
+    their free status can be verified from an authoritative live catalog.
+    """
 
     def __init__(
         self,
@@ -49,47 +53,21 @@ class ModelRouter:
 
     def _build_providers(self) -> list[ProviderConfig]:
         if self.credentials is not None:
-            supplied = self.credentials
-            available = {
-                "openrouter": ProviderConfig(
-                    "openrouter", supplied.openrouter_api_key,
-                    PROVIDER_BASE_URLS["openrouter"], supplied.openrouter_model,
-                ),
-                "groq": ProviderConfig(
-                    "groq", supplied.groq_api_key,
-                    PROVIDER_BASE_URLS["groq"], supplied.groq_model,
-                ),
-                "nvidia": ProviderConfig(
-                    "nvidia", supplied.nvidia_api_key,
-                    PROVIDER_BASE_URLS["nvidia"], supplied.nvidia_model,
-                ),
-            }
-            order = supplied.provider_order
+            api_key = self.credentials.openrouter_api_key
         else:
-            available = {
-                "openrouter": ProviderConfig(
-                    "openrouter", self.settings.openrouter_api_key,
-                    self.settings.openrouter_base_url, self.settings.openrouter_model,
-                ),
-                "groq": ProviderConfig(
-                    "groq", self.settings.groq_api_key,
-                    self.settings.groq_base_url, self.settings.groq_model,
-                ),
-                "nvidia": ProviderConfig(
-                    "nvidia", self.settings.nvidia_api_key,
-                    self.settings.nvidia_base_url, self.settings.nvidia_model,
-                ),
-            }
-            order = self.settings.ordered_providers()
+            api_key = self.settings.openrouter_api_key
 
-        seen: set[str] = set()
-        ordered: list[ProviderConfig] = []
-        for name in order:
-            provider = available.get(name)
-            if provider and provider.api_key and provider.model and name not in seen:
-                ordered.append(provider)
-                seen.add(name)
-        return ordered
+        if not api_key:
+            return []
+
+        return [
+            ProviderConfig(
+                name="openrouter",
+                api_key=api_key,
+                base_url=PROVIDER_BASE_URLS["openrouter"],
+                model=FREE_MODEL_ROUTE,
+            )
+        ]
 
     async def complete(
         self,
@@ -99,9 +77,7 @@ class ModelRouter:
         max_tokens: int = 5000,
     ) -> ProviderResult:
         failures: list[str] = []
-        for attempt, provider in enumerate(self.providers, start=1):
-            if attempt > max(1, self.settings.max_provider_attempts):
-                break
+        for provider in self.providers:
             client = AsyncOpenAI(
                 api_key=provider.api_key,
                 base_url=provider.base_url,
@@ -110,7 +86,7 @@ class ModelRouter:
             )
             try:
                 response: Any = await client.chat.completions.create(
-                    model=provider.model,
+                    model=FREE_MODEL_ROUTE,
                     messages=messages,
                     temperature=temperature,
                     max_tokens=max_tokens,
@@ -118,11 +94,15 @@ class ModelRouter:
                 content = response.choices[0].message.content
                 if not content or not content.strip():
                     raise ValueError("empty response")
-                return ProviderResult(content.strip(), provider.name, provider.model)
+                actual_model = getattr(response, "model", None) or FREE_MODEL_ROUTE
+                return ProviderResult(content.strip(), provider.name, actual_model)
             except (APIError, ValueError, IndexError, AttributeError) as exc:
                 failures.append(f"{provider.name}: {type(exc).__name__}")
             finally:
                 await client.close()
+
         if not self.providers:
-            failures.append("No provider configured: add API keys and model IDs in Provider Settings.")
+            failures.append(
+                "No OpenRouter API key configured. Add an OpenRouter key to use the automatic free-model router."
+            )
         raise AllProvidersFailed(failures)
