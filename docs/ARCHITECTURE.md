@@ -1,33 +1,32 @@
 # PromptForge Agent Architecture
 
-## Product boundary
-PromptForge produces text only: prompts, creative briefs, visual bibles, shot plans, critiques, quality reports, and exports. It does not generate or render images, videos, or audio. Reference observations are text supplied by the user; image upload and visual inspection are not included in this release.
+## Scope
+PromptForge produces text only: prompts, creative briefs, visual bibles, shot plans, critiques, quality reports, and exports. It does not generate media.
+
+## Browser-owned credentials
+The user enters provider credentials in the browser settings. The UI stores them in localStorage for that browser profile and attaches them to generation and reverse-engineering requests. The API accepts a typed request-scoped credentials object. The router maps provider names to fixed official base URLs and does not accept caller-provided URLs. The service does not persist or return browser-supplied credentials. The connection-test endpoint makes a minimal chat completion and returns provider/model status only.
+
+localStorage is not an encrypted vault: same-origin JavaScript, XSS, browser extensions, or someone with access to the browser profile may read keys. Use HTTPS, keep dependencies updated, avoid unsafe HTML insertion, and never log request bodies or secrets. Clearing site data removes local settings.
+
+Legacy environment credentials remain available for self-hosted deployments. Vercel BYOK mode requires no server-side provider keys.
 
 ## Request lifecycle
-1. Validate the request and preserve user constraints.
-2. Resolve conservative platform guidance.
-3. Creative Director builds the brief.
-4. Art Director builds the visual bible.
+1. Validate request and preserve user constraints.
+2. Resolve platform guidance and relevant composition cards.
+3. Creative Director creates the brief.
+4. Art Director creates the visual bible.
 5. Composition Expert selects from the 110-card atlas.
 6. Cinematographer defines shot and lighting language.
 7. Prompt Engineer assembles the final prompt.
 8. Critic audits the candidate.
-9. Refiner applies critique for configured rounds.
-10. Return the prompt, intermediate artifacts, provider metadata, and heuristic diagnostics.
+9. Refiner applies critique.
+10. Return prompt, artifacts, provider metadata, and heuristic diagnostics.
 
-## Model routing
-The gateway supports configured OpenAI-compatible chat-completions endpoints. Providers are attempted in configured priority order. Free-tier status, quotas, model IDs, and terms change; users must verify availability. A configured API key is not proof that a provider is currently healthy or free.
+## Provider routing
+The gateway supports OpenRouter, Groq, and NVIDIA NIM using OpenAI-compatible chat completions. Providers are attempted in browser-selected priority order. Free-tier status, quotas, model IDs, and terms change; verify availability with each provider.
 
-## Quality scoring
-The deterministic score checks prompt completeness only. It cannot establish aesthetic quality or guarantee an external model's output. The LLM critic is a separate qualitative signal. A 95/100 score is not guaranteed and should not be used as an objective acceptance gate without human evaluation.
+## Vercel
+Vercel's FastAPI entrypoint is app.main:app. Python 3.12 is pinned in .python-version. FastAPI serves the static UI and API routes. vercel.json configures a 300-second maximum duration; actual limits depend on Vercel plan and compute configuration. Sequential model calls can still exceed the available duration.
 
-## Security and operations
-- Keep credentials in environment variables or a secret manager.
-- Do not execute model output as code.
-- Treat user input and model output as untrusted.
-- Add authentication, quotas, and abuse controls before public deployment.
-- Avoid logging API keys or sensitive full prompts.
-- The public API should be deployed behind rate limiting and HTTPS.
-
-## Not included in this release
-Persistent project memory, multimodal reference-image analysis, live platform capability verification, provider cooldown/health telemetry, authenticated workspaces, and a production web dashboard with accounts.
+## Quality and safeguards
+The deterministic score checks prompt completeness only. It cannot establish aesthetic quality or guarantee an external model's output. Treat user input and model output as untrusted, never execute model output, use HTTPS, avoid logging secrets, and add rate limiting/abuse protection before public exposure.
