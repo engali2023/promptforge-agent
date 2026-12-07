@@ -109,7 +109,7 @@ function setLanguage(lang){
  if(reverseLabels[1])reverseLabels[1].textContent=t.improve;
  $('reverse').textContent=t.reverseButton;
  $('credit').textContent=t.credit;
- $('fullscreen').textContent=document.fullscreenElement?t.exitFullscreen:t.fullscreen;
+ $('fullscreen').textContent=fullscreenActive()?t.exitFullscreen:t.fullscreen;
  const maps=[
   [$('domain'),{advertising:'advertising',image:'image',video:'video',photography:'photo',graphic_design:'design',motion_graphics:'motion',architecture:'architecture',general:'general'}],
   [$('platform'),{generic:'generic',google_flow:'flow',midjourney:'midjourney',flux:'flux',stable_diffusion:'sd',sora:'sora',runway:'runway',adobe_firefly:'firefly'}]
