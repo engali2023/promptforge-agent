@@ -4,6 +4,7 @@ from typing import Any
 from openai import APIError, AsyncOpenAI
 
 from app.config import Settings
+from app.schemas import ProviderCredentials
 
 
 @dataclass
@@ -27,44 +28,65 @@ class AllProvidersFailed(RuntimeError):
         super().__init__("All configured LLM providers failed: " + "; ".join(failures))
 
 
-class ModelRouter:
-    """Sequential fallback across configured OpenAI-compatible chat endpoints."""
+PROVIDER_BASE_URLS = {
+    "openrouter": "https://openrouter.ai/api/v1",
+    "groq": "https://api.groq.com/openai/v1",
+    "nvidia": "https://integrate.api.nvidia.com/v1",
+}
 
-    def __init__(self, settings: Settings):
+
+class ModelRouter:
+    """Sequential provider fallback; browser credentials are request-scoped and never persisted."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        credentials: ProviderCredentials | None = None,
+    ):
         self.settings = settings
+        self.credentials = credentials
         self.providers = self._build_providers()
 
     def _build_providers(self) -> list[ProviderConfig]:
-        available = {
-            "openrouter": ProviderConfig(
-                "openrouter",
-                self.settings.openrouter_api_key,
-                self.settings.openrouter_base_url,
-                self.settings.openrouter_model,
-            ),
-            "groq": ProviderConfig(
-                "groq",
-                self.settings.groq_api_key,
-                self.settings.groq_base_url,
-                self.settings.groq_model,
-            ),
-            "nvidia": ProviderConfig(
-                "nvidia",
-                self.settings.nvidia_api_key,
-                self.settings.nvidia_base_url,
-                self.settings.nvidia_model,
-            ),
-        }
+        if self.credentials is not None:
+            supplied = self.credentials
+            available = {
+                "openrouter": ProviderConfig(
+                    "openrouter", supplied.openrouter_api_key,
+                    PROVIDER_BASE_URLS["openrouter"], supplied.openrouter_model,
+                ),
+                "groq": ProviderConfig(
+                    "groq", supplied.groq_api_key,
+                    PROVIDER_BASE_URLS["groq"], supplied.groq_model,
+                ),
+                "nvidia": ProviderConfig(
+                    "nvidia", supplied.nvidia_api_key,
+                    PROVIDER_BASE_URLS["nvidia"], supplied.nvidia_model,
+                ),
+            }
+            order = supplied.provider_order
+        else:
+            available = {
+                "openrouter": ProviderConfig(
+                    "openrouter", self.settings.openrouter_api_key,
+                    self.settings.openrouter_base_url, self.settings.openrouter_model,
+                ),
+                "groq": ProviderConfig(
+                    "groq", self.settings.groq_api_key,
+                    self.settings.groq_base_url, self.settings.groq_model,
+                ),
+                "nvidia": ProviderConfig(
+                    "nvidia", self.settings.nvidia_api_key,
+                    self.settings.nvidia_base_url, self.settings.nvidia_model,
+                ),
+            }
+            order = self.settings.ordered_providers()
+
         seen: set[str] = set()
         ordered: list[ProviderConfig] = []
-        for name in self.settings.ordered_providers():
+        for name in order:
             provider = available.get(name)
-            if (
-                provider
-                and provider.api_key
-                and provider.model
-                and name not in seen
-            ):
+            if provider and provider.api_key and provider.model and name not in seen:
                 ordered.append(provider)
                 seen.add(name)
         return ordered
@@ -102,5 +124,5 @@ class ModelRouter:
             finally:
                 await client.close()
         if not self.providers:
-            failures.append("No provider configured: add an API key and model ID to .env.")
+            failures.append("No provider configured: add API keys and model IDs in Provider Settings.")
         raise AllProvidersFailed(failures)
