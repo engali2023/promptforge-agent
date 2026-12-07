@@ -18,7 +18,7 @@ textarea{min-height:130px;resize:vertical}button{border:0;border-radius:10px;pad
 .primary{width:100%;margin-top:18px;background:linear-gradient(120deg,var(--accent),var(--accent2));color:#20170c}.secondary{background:#2b2e39;color:var(--text);border:1px solid #414553}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.result{min-height:270px;white-space:pre-wrap;overflow-wrap:anywhere;background:#101218;border:1px solid #303440;border-radius:12px;padding:16px;font:13px/1.7 ui-monospace,monospace}
 .pill{display:inline-block;border:1px solid #4d4639;border-radius:99px;padding:3px 9px;color:var(--accent2);font-size:calc(11px * var(--text-scale));margin:4px 4px 12px 0}
-.status{font-size:calc(12px * var(--text-scale));color:var(--muted);margin-top:12px;min-height:20px}.score{font-size:calc(26px * var(--text-scale));color:var(--accent2);font-weight:800}
+.status{font-size:calc(12px * var(--text-scale));color:var(--muted);margin-top:12px;min-height:20px}footer{max-width:1180px;margin:0 auto 28px;padding:18px 24px;text-align:center;color:var(--muted);font-size:calc(12px * var(--text-scale));border-top:1px solid var(--line)}html[dir="rtl"] body{text-align:right}html[dir="rtl"] .header-tools{flex-direction:row-reverse}html[dir="rtl"] .actions{flex-direction:row-reverse}.score{font-size:calc(26px * var(--text-scale));color:var(--accent2);font-weight:800}
 details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--accent2)}
 @media(max-width:820px){main{grid-template-columns:1fr;margin:20px auto}header{padding:20px 18px;align-items:flex-start;gap:14px;flex-direction:column}.header-tools{justify-content:flex-start}}
 </style></head>
@@ -83,7 +83,7 @@ function setLanguage(lang){
  $('copy').textContent=t.copy;$('download').textContent=t.download;$('markdown').textContent=t.downloadMd;
  document.querySelector('.panel .muted')?.setAttribute('aria-label',t.diagnostic);
  document.querySelectorAll('section.panel:nth-child(2) details summary')[0].textContent=t.artifacts;
- document.querySelectorAll('section.panel:nth-child(2) details summary')[1].textContent=t.reverse;
+ document.querySelectorAll('section.panel:nth-child(2) details summary')[1].textContent=t.reverse;document.querySelectorAll('section.panel:nth-child(2) details label')[0].textContent=t.paste;document.querySelectorAll('section.panel:nth-child(2) details label')[1].textContent=t.improve;
  $('reverse').textContent=t.reverseButton;$('credit').textContent=t.credit;
  $('fullscreen').textContent=document.fullscreenElement?t.exitFullscreen:t.fullscreen;
  const domainOptions={advertising:'advertising',image:'image',video:'video',photography:'photo',graphic_design:'design',motion_graphics:'motion',architecture:'architecture',general:'general'};
