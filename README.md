@@ -14,6 +14,7 @@ An autonomous multi-agent creative prompt-engineering system that turns an idea 
 - 110-card Composition Frames Atlas with filtering and lookup.
 - Platform guidance for Midjourney, FLUX, Stable Diffusion, Google Flow/Veo, Sora, Runway, Adobe Firefly, and generic prompts.
 - Deterministic completeness diagnostics plus LLM critique/refinement.
+- Prompt reverse-engineering endpoint and web form for auditing and improving existing text prompts.
 - JSON and Markdown exports.
 - Lightweight browser interface at `/app/`.
 - GitHub Actions CI and automated tests.
@@ -67,6 +68,7 @@ Open the browser interface at http://127.0.0.1:8000/app/ and API docs at http://
 | GET | /api/v1/knowledge/platforms | Platform profiles |
 | GET | /api/v1/models/status | Configured providers |
 | POST | /api/v1/prompts/generate | Run multi-agent workflow |
+| POST | /api/v1/prompts/reverse-engineer | Analyze and improve an existing text prompt |
 | POST | /api/v1/prompts/export/markdown | Export Markdown |
 | POST | /api/v1/prompts/export/json | Export JSON |
 
