@@ -6,7 +6,7 @@ PromptDomain = Literal[
     "image", "video", "advertising", "photography",
     "graphic_design", "motion_graphics", "architecture", "general",
 ]
-ProviderName = Literal["openrouter", "groq", "nvidia"]
+ProviderName = Literal["openrouter", "groq", "nvidia", "cohere"]
 
 
 class ProviderCredentials(BaseModel):
@@ -18,8 +18,10 @@ class ProviderCredentials(BaseModel):
     groq_model: str = Field(default="", max_length=200)
     nvidia_api_key: str = Field(default="", max_length=500)
     nvidia_model: str = Field(default="", max_length=200)
+    cohere_api_key: str = Field(default="", max_length=500)
+    cohere_model: str = Field(default="", max_length=200)
     provider_order: list[ProviderName] = Field(
-        default_factory=lambda: ["openrouter", "groq", "nvidia"], max_length=3
+        default_factory=lambda: ["openrouter", "groq", "nvidia", "cohere"], max_length=4
     )
 
     @field_validator("provider_order")
@@ -33,7 +35,7 @@ class ProviderCredentials(BaseModel):
 class ProviderTestRequest(BaseModel):
     provider: ProviderName
     api_key: str = Field(min_length=8, max_length=500)
-    model: str = Field(min_length=1, max_length=200)
+    model: str = Field(default="", max_length=200)
 
 
 class PromptRequest(BaseModel):
