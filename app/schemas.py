@@ -25,6 +25,13 @@ class PromptRequest(BaseModel):
             raise ValueError("Each constraint must be 1000 characters or fewer")
         return cleaned
 
+class PromptRefineRequest(BaseModel):
+    existing_prompt: str = Field(min_length=20, max_length=20000)
+    improvement_goal: str = Field(default="Improve clarity, specificity, composition, and production readiness.", max_length=4000)
+    target_platform: str = Field(default="generic", min_length=1, max_length=120)
+    language: Literal["English", "Arabic", "Bilingual"] = "English"
+    constraints: list[str] = Field(default_factory=list, max_length=50)
+
 class QualityReport(BaseModel):
     score: int = Field(ge=0, le=100)
     criteria: dict[str, int]
