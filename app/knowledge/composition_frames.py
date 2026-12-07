@@ -1,6 +1,7 @@
 """110 practical composition and framing patterns for prompt construction."""
 from dataclasses import asdict, dataclass
 
+
 @dataclass(frozen=True)
 class CompositionFrame:
     id: str
@@ -78,3 +79,4 @@ def select_frames(domain: str, idea: str, limit: int = 18) -> list[dict[str, str
     if len(preferred) < limit:
         preferred.extend(card for card in COMPOSITION_FRAMES if card not in preferred)
     return [asdict(card) for card in preferred[:max(1, limit)]]
+
