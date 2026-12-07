@@ -62,4 +62,22 @@ $('copy').onclick=async()=>{if(!last)return;await navigator.clipboard.writeText(
 function save(name,text,type){const blob=new Blob([text],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 $('download').onclick=()=>{if(last)save('promptforge-final-prompt.txt',last.final_prompt,'text/plain;charset=utf-8')};
 $('markdown').onclick=()=>{if(last)save('promptforge-prompt-package.md','# PromptForge Prompt Package\n\n## Final Prompt\n\n'+last.final_prompt+'\n\n## Quality\n\n'+JSON.stringify(last.quality,null,2)+'\n\n## Artifacts\n\n'+Object.entries(last.artifacts||{}).map(([k,v])=>'### '+k+'\n\n'+v).join('\n\n'),'text/markdown;charset=utf-8')};
+
+$('reverse').onclick=async()=>{
+ const prompt=$('existing').value.trim();
+ if(prompt.length<20){$('reverseStatus').textContent='Please paste a prompt with at least 20 characters.';return}
+ const button=$('reverse');button.disabled=true;$('reverseStatus').textContent='Analyzing and improving the prompt…';
+ try{
+  const response=await fetch('/api/v1/prompts/reverse-engineer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({existing_prompt:prompt,improvement_goal:$('improve').value||'Improve clarity, composition, specificity, and production readiness.',target_platform:$('platform').value,language:$('language').value})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail?.message||JSON.stringify(data.detail||data));
+  $('output').textContent=data.analysis_and_improved_prompt;
+  $('score').textContent=(data.quality?.score??'—')+'/100';
+  $('meta').textContent='Reverse engineering · '+data.provider+' · '+data.model;
+  last={final_prompt:data.analysis_and_improved_prompt,quality:data.quality,artifacts:{}};
+  $('reverseStatus').textContent='Analysis and improved prompt are ready.';
+ }catch(error){$('reverseStatus').textContent='Error: '+error.message}
+ finally{button.disabled=false}
+};
+
 </script></body></html>
