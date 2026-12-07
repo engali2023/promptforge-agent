@@ -2,11 +2,11 @@
 
 Base URL: your Vercel deployment URL or http://127.0.0.1:8000
 
-## Browser-managed providers
-- GET /api/v1/providers — provider list and browser-local storage policy.
-- POST /api/v1/providers/test — body fields: provider, api_key, model.
+## Strict automatic free-model routing
+PromptForge uses only the OpenRouter `openrouter/free` router. The server forces this model ID for every LLM request, regardless of any model value supplied by the browser or API caller. OpenRouter dynamically selects a compatible free model for each request. Paid model IDs are not used as fallback.
 
-Supported provider IDs: openrouter, groq, nvidia. Server-side base URLs are fixed. Arbitrary URLs are not accepted. Browser-supplied keys are request-scoped and not persisted.
+- GET /api/v1/providers — returns the free-only policy and supported BYOK provider.
+- POST /api/v1/providers/test — accepts an OpenRouter API key and tests the automatic free route. The model field is retained for client compatibility but is not used for routing.
 
 ## Generate
 POST /api/v1/prompts/generate
@@ -21,14 +21,10 @@ Optional provider_credentials:
     {
       "openrouter_api_key": "YOUR_KEY",
       "openrouter_model": "openrouter/free",
-      "groq_api_key": "",
-      "groq_model": "",
-      "nvidia_api_key": "",
-      "nvidia_model": "",
-      "provider_order": ["openrouter", "groq", "nvidia"]
+      "provider_order": ["openrouter"]
     }
 
-The web interface builds this object from its local browser settings. If omitted, legacy environment-based credentials remain supported for self-hosted use.
+The browser interface stores the key locally and attaches it to generation and reverse-engineering requests. The backend uses it only for the current request and does not persist it. Any submitted model ID and provider order are ignored by the strict free-only router.
 
 ## Reverse-engineer
 POST /api/v1/prompts/reverse-engineer
@@ -44,4 +40,4 @@ Fields: existing_prompt, improvement_goal, target_platform, language, constraint
 - POST /api/v1/prompts/export/json
 
 ## Security
-Do not log or persist API keys. localStorage is readable by scripts running on the same origin; use HTTPS and protect against XSS. Never send credentials to arbitrary URLs.
+Do not log or persist API keys. localStorage is readable by scripts running on the same origin; use HTTPS and protect against XSS. PromptForge does not route to paid models if the free router is unavailable.
